@@ -11,6 +11,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../constants/colors";
 import { useAddress } from "../context/AddressContext";
@@ -18,6 +19,7 @@ import { searchDestinations } from "../services/shippingService";
 import AppTextInput from "../components/AppTextInput";
 
 function DestinationPickerModal({ visible, onSelect, onClose }) {
+  const insets = useSafeAreaInsets();
   const [search, setSearch] = useState("");
   const [results, setResults] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -34,7 +36,7 @@ function DestinationPickerModal({ visible, onSelect, onClose }) {
       try {
         const list = await searchDestinations(keyword);
         setResults(list);
-      } catch (err) {
+      } catch {
         setResults([]);
       } finally {
         setIsLoading(false);
@@ -46,7 +48,12 @@ function DestinationPickerModal({ visible, onSelect, onClose }) {
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
-      <View style={styles.modalContainer}>
+      <View
+        style={[
+          styles.modalContainer,
+          { paddingTop: Platform.OS === "android" ? Math.max(insets.top + 12, 20) : 20 },
+        ]}
+      >
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>Cari Wilayah Tujuan</Text>
           <Pressable onPress={onClose} style={styles.modalCloseIcon}>
@@ -78,7 +85,7 @@ function DestinationPickerModal({ visible, onSelect, onClose }) {
             data={results}
             keyboardShouldPersistTaps="handled"
             keyExtractor={(item, i) => String(item.id ?? item.destination_id ?? i)}
-            contentContainerStyle={{ paddingBottom: 24 }}
+            contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 16, 24) }}
             ListEmptyComponent={
               <Text style={styles.modalEmptyText}>
                 {search.trim().length < 3
@@ -111,6 +118,7 @@ function DestinationPickerModal({ visible, onSelect, onClose }) {
 }
 
 export default function AddAddressScreen({ navigation, route }) {
+  const insets = useSafeAreaInsets();
   const selectMode = route?.params?.selectMode ?? false;
   const { addAddress, selectAddress } = useAddress();
 
@@ -190,7 +198,8 @@ export default function AddAddressScreen({ navigation, route }) {
     <View style={styles.container}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
       >
         <ScrollView
           keyboardDismissMode="on-drag"
@@ -198,7 +207,6 @@ export default function AddAddressScreen({ navigation, route }) {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Section: Info Label & Kontak */}
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Informasi Penerima</Text>
 
@@ -247,7 +255,6 @@ export default function AddAddressScreen({ navigation, route }) {
             </View>
           </View>
 
-          {/* Section: Lokasi Wilayah */}
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Lokasi Pengiriman</Text>
 
@@ -269,7 +276,7 @@ export default function AddAddressScreen({ navigation, route }) {
 
             <View style={styles.rowInputs}>
               <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={styles.inputLabel}>
+                <Text style={styles.inputLabel} numberOfLines={1}>
                   Kecamatan <Text style={styles.optionalText}>(Otomatis/Edit)</Text>
                 </Text>
                 <View style={styles.inputBox}>
@@ -283,7 +290,7 @@ export default function AddAddressScreen({ navigation, route }) {
                 </View>
               </View>
               <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={styles.inputLabel}>
+                <Text style={styles.inputLabel} numberOfLines={1}>
                   Kode Pos <Text style={styles.optionalText}>(Otomatis/Edit)</Text>
                 </Text>
                 <View style={styles.inputBox}>
@@ -303,7 +310,7 @@ export default function AddAddressScreen({ navigation, route }) {
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Alamat Lengkap</Text>
               <AppTextInput
-                style={[styles.inputBoxArea, { height: 90, alignItems: "flex-start", paddingTop: 10 }]}
+                style={[styles.inputBoxArea, { height: 90, alignItems: "flex-start", paddingTop: 10, textAlignVertical: "top" }]}
                 value={detail}
                 onChangeText={setDetail}
                 placeholder="Nama jalan, nomor rumah, blok, RT/RW..."
@@ -313,7 +320,6 @@ export default function AddAddressScreen({ navigation, route }) {
             </View>
           </View>
 
-          {/* Error Banner */}
           {!!error && (
             <View style={styles.errorBanner}>
               <Ionicons name="alert-circle" size={18} color={COLORS.primary} />
@@ -322,8 +328,7 @@ export default function AddAddressScreen({ navigation, route }) {
           )}
         </ScrollView>
 
-        {/* Sticky Footer */}
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom + 8, 16) }]}>
           <Pressable
             style={({ pressed }) => [styles.saveButton, pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }]}
             onPress={handleSave}
@@ -338,7 +343,6 @@ export default function AddAddressScreen({ navigation, route }) {
         </View>
       </KeyboardAvoidingView>
 
-      {/* Modal Pencarian Destinasi */}
       <DestinationPickerModal
         visible={destinationModalOpen}
         onSelect={handlePickDestination}
@@ -379,7 +383,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginBottom: 6,
   },
-  optionalText: { color: COLORS.textFaint, fontWeight: "400", fontSize: 11 },
+  optionalText: { color: COLORS.textFaint, fontWeight: "400", fontSize: 10 },
 
   inputBox: {
     flexDirection: "row",
@@ -421,7 +425,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   selectInputText: { color: COLORS.text, fontSize: 14, fontWeight: "500", flex: 1 },
-  selectInputPlaceholder: { color: COLORS.textFaint, fontSize: 14 },
+  selectInputPlaceholder: { color: COLORS.textFaint, fontSize: 14, flex: 1 },
 
   errorBanner: {
     flexDirection: "row",
@@ -437,7 +441,8 @@ const styles = StyleSheet.create({
   errorText: { color: COLORS.primary, fontSize: 13, fontWeight: "600", flex: 1 },
 
   footer: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
     backgroundColor: COLORS.surface,
@@ -455,8 +460,7 @@ const styles = StyleSheet.create({
   },
   saveButtonText: { color: COLORS.onPrimary, fontWeight: "700", fontSize: 15 },
 
-  // Modal Styles
-  modalContainer: { flex: 1, backgroundColor: COLORS.background, paddingHorizontal: 16, paddingTop: 20 },
+  modalContainer: { flex: 1, backgroundColor: COLORS.background, paddingHorizontal: 16 },
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",

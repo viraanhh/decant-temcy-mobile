@@ -1,16 +1,18 @@
 import { useState, useEffect, useRef } from "react";
-import { 
-  View, 
-  Text, 
-  Pressable, 
-  ScrollView, 
-  StyleSheet, 
-  ActivityIndicator, 
-  Image, 
-  Platform, 
-  KeyboardAvoidingView, 
-  Alert 
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  ActivityIndicator,
+  Image,
+  Platform,
+  KeyboardAvoidingView,
+  Alert,
+  useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../constants/colors";
@@ -54,7 +56,6 @@ const formatDateInput = (text) => {
   return formatted;
 };
 
-// Fungsi untuk memformat nomor telepon otomatis (misal: 0812-3456-7890)
 const formatPhoneInput = (text) => {
   if (!text) return "";
   const cleaned = text.replace(/[^0-9]/g, "");
@@ -83,8 +84,8 @@ const displayToBackendDate = (dateStr) => {
 
 function Chip({ label, active, onPress }) {
   return (
-    <Pressable 
-      style={[styles.chip, active && styles.chipActive]} 
+    <Pressable
+      style={[styles.chip, active && styles.chipActive]}
       onPress={onPress}
     >
       <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
@@ -93,6 +94,10 @@ function Chip({ label, active, onPress }) {
 }
 
 export default function AccountSettingsScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+
   const { refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState("profile");
   const [isLoading, setIsLoading] = useState(true);
@@ -104,7 +109,7 @@ export default function AccountSettingsScreen({ navigation }) {
     full_name: "", phone: "", username: "", birth_date: "", gender: "", bio: "",
     pref_gender: "", pref_aroma: "", pref_longevity: "",
   });
-  
+
   const [avatarUri, setAvatarUri] = useState(null);
   const [currentAvatar, setCurrentAvatar] = useState(null);
 
@@ -135,11 +140,11 @@ export default function AccountSettingsScreen({ navigation }) {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (e) => {
+    const unsubscribe = navigation.addListener("beforeRemove", (e) => {
       const hasProfileChanges = initialProfile && JSON.stringify(profile) !== JSON.stringify(initialProfile);
       const hasAvatarChanges = avatarUri !== null;
       const hasPasswordChanges = oldPassword !== "" || newPassword !== "" || confirmPassword !== "";
-      
+
       const hasUnsavedChanges = hasProfileChanges || hasAvatarChanges || hasPasswordChanges;
 
       if (!hasUnsavedChanges || isSavedRef.current) {
@@ -149,13 +154,13 @@ export default function AccountSettingsScreen({ navigation }) {
       e.preventDefault();
 
       Alert.alert(
-        'Perubahan Belum Disimpan',
-        'Anda memiliki perubahan yang belum disimpan. Yakin ingin kembali dan membuang perubahan?',
+        "Perubahan Belum Disimpan",
+        "Anda memiliki perubahan yang belum disimpan. Yakin ingin kembali dan membuang perubahan?",
         [
-          { text: 'Batal', style: 'cancel', onPress: () => {} },
+          { text: "Batal", style: "cancel", onPress: () => {} },
           {
-            text: 'Buang Perubahan',
-            style: 'destructive',
+            text: "Buang Perubahan",
+            style: "destructive",
             onPress: () => navigation.dispatch(e.data.action),
           },
         ]
@@ -195,18 +200,17 @@ export default function AccountSettingsScreen({ navigation }) {
     try {
       const payload = {
         ...profile,
-        birth_date: displayToBackendDate(profile.birth_date)
+        birth_date: displayToBackendDate(profile.birth_date),
       };
 
       await updateProfile(payload, avatarUri);
       await refreshUser();
       showMessage("Profil berhasil disimpan");
-      
+
       setTimeout(() => {
         isSavedRef.current = true;
         if (navigation.canGoBack()) navigation.goBack();
       }, 1000);
-
     } catch (err) {
       showMessage(err?.response?.data?.message || "Gagal menyimpan profil");
     } finally {
@@ -228,7 +232,6 @@ export default function AccountSettingsScreen({ navigation }) {
         isSavedRef.current = true;
         if (navigation.canGoBack()) navigation.goBack();
       }, 1000);
-
     } catch (err) {
       showMessage(err?.response?.data?.message || "Gagal menyimpan preferensi");
     } finally {
@@ -248,7 +251,9 @@ export default function AccountSettingsScreen({ navigation }) {
     setIsSaving(true);
     try {
       await changeMyPassword(oldPassword, newPassword);
-      setOldPassword(""); setNewPassword(""); setConfirmPassword("");
+      setOldPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
       showMessage("Password berhasil diubah");
     } catch (err) {
       showMessage(err?.response?.data?.message || "Gagal mengubah password");
@@ -267,7 +272,6 @@ export default function AccountSettingsScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      {/* Segmented Control Tabs */}
       <View style={styles.tabContainer}>
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;
@@ -277,13 +281,20 @@ export default function AccountSettingsScreen({ navigation }) {
               style={[styles.tabButton, isActive && styles.tabButtonActive]}
               onPress={() => setActiveTab(tab.key)}
             >
-              <Ionicons 
-                name={tab.icon} 
-                size={16} 
-                color={isActive ? COLORS.background : COLORS.textMuted} 
-                style={{ marginRight: 6 }} 
+              <Ionicons
+                name={tab.icon}
+                size={isSmallScreen ? 14 : 16}
+                color={isActive ? COLORS.background : COLORS.textMuted}
+                style={{ marginRight: isSmallScreen ? 4 : 6 }}
               />
-              <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
+              <Text
+                style={[
+                  styles.tabText,
+                  isSmallScreen && { fontSize: 12 },
+                  isActive && styles.tabTextActive,
+                ]}
+                numberOfLines={1}
+              >
                 {tab.label}
               </Text>
             </Pressable>
@@ -291,9 +302,8 @@ export default function AccountSettingsScreen({ navigation }) {
         })}
       </View>
 
-      {/* Floating Toast Message */}
       {!!message && (
-        <View style={styles.toastBanner}>
+        <View style={[styles.toastBanner, { maxWidth: width - 32 }]}>
           <Ionicons name="information-circle" size={20} color={COLORS.primary} />
           <Text style={styles.toastText}>{message}</Text>
         </View>
@@ -301,12 +311,16 @@ export default function AccountSettingsScreen({ navigation }) {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
       >
         <ScrollView
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom + 24, 40) },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           {activeTab === "profile" && (
@@ -320,7 +334,6 @@ export default function AccountSettingsScreen({ navigation }) {
                       <Ionicons name="person" size={40} color={COLORS.border} />
                     </View>
                   )}
-                  {/* Camera Icon Badge */}
                   <View style={styles.avatarBadge}>
                     <Ionicons name="camera" size={14} color="#FFF" />
                   </View>
@@ -329,38 +342,38 @@ export default function AccountSettingsScreen({ navigation }) {
               </View>
 
               <Text style={styles.label}>Nama Lengkap</Text>
-              <AppTextInput 
-                style={styles.input} 
-                value={profile.full_name} 
-                onChangeText={(v) => setProfile({ ...profile, full_name: v })} 
+              <AppTextInput
+                style={styles.input}
+                value={profile.full_name}
+                onChangeText={(v) => setProfile({ ...profile, full_name: v })}
                 placeholder="Masukkan nama lengkap"
               />
 
               <Text style={styles.label}>Username</Text>
-              <AppTextInput 
-                style={styles.input} 
-                value={profile.username} 
-                onChangeText={(v) => setProfile({ ...profile, username: v })} 
-                autoCapitalize="none" 
+              <AppTextInput
+                style={styles.input}
+                value={profile.username}
+                onChangeText={(v) => setProfile({ ...profile, username: v })}
+                autoCapitalize="none"
                 placeholder="username123"
               />
 
               <Text style={styles.label}>No. Telepon</Text>
-              <AppTextInput 
-                style={styles.input} 
-                value={profile.phone} 
-                onChangeText={(v) => setProfile({ ...profile, phone: formatPhoneInput(v) })} 
-                keyboardType="phone-pad" 
+              <AppTextInput
+                style={styles.input}
+                value={profile.phone}
+                onChangeText={(v) => setProfile({ ...profile, phone: formatPhoneInput(v) })}
+                keyboardType="phone-pad"
                 placeholder="0812-3456-7890"
                 maxLength={14}
               />
 
               <Text style={styles.label}>Tanggal Lahir (DD/MM/YYYY)</Text>
-              <AppTextInput 
-                style={styles.input} 
-                value={profile.birth_date} 
-                onChangeText={(v) => setProfile({ ...profile, birth_date: formatDateInput(v) })} 
-                placeholder="20/05/1998" 
+              <AppTextInput
+                style={styles.input}
+                value={profile.birth_date}
+                onChangeText={(v) => setProfile({ ...profile, birth_date: formatDateInput(v) })}
+                placeholder="20/05/1998"
                 keyboardType="number-pad"
                 maxLength={10}
               />
@@ -368,27 +381,27 @@ export default function AccountSettingsScreen({ navigation }) {
               <Text style={styles.label}>Gender</Text>
               <View style={styles.chipRow}>
                 {GENDER_OPTIONS.map((opt) => (
-                  <Chip 
-                    key={opt.value} 
-                    label={opt.label} 
-                    active={profile.gender === opt.value} 
-                    onPress={() => setProfile({ ...profile, gender: opt.value })} 
+                  <Chip
+                    key={opt.value}
+                    label={opt.label}
+                    active={profile.gender === opt.value}
+                    onPress={() => setProfile({ ...profile, gender: opt.value })}
                   />
                 ))}
               </View>
 
               <Text style={styles.label}>Bio Singkat</Text>
-              <AppTextInput 
-                style={[styles.input, styles.textArea]} 
-                value={profile.bio} 
-                onChangeText={(v) => setProfile({ ...profile, bio: v })} 
-                multiline 
+              <AppTextInput
+                style={[styles.input, styles.textArea]}
+                value={profile.bio}
+                onChangeText={(v) => setProfile({ ...profile, bio: v })}
+                multiline
                 placeholder="Tulis sedikit tentang dirimu..."
               />
 
-              <Pressable 
-                style={({ pressed }) => [styles.saveButton, pressed && styles.saveButtonPressed]} 
-                onPress={handleSaveProfile} 
+              <Pressable
+                style={({ pressed }) => [styles.saveButton, pressed && styles.saveButtonPressed]}
+                onPress={handleSaveProfile}
                 disabled={isSaving}
               >
                 {isSaving ? (
@@ -414,29 +427,29 @@ export default function AccountSettingsScreen({ navigation }) {
               </View>
 
               <Text style={styles.label}>Password Lama</Text>
-              <PasswordInput 
-                value={oldPassword} 
-                onChangeText={setOldPassword} 
-                placeholder="Masukkan password lama" 
+              <PasswordInput
+                value={oldPassword}
+                onChangeText={setOldPassword}
+                placeholder="Masukkan password lama"
               />
 
               <Text style={styles.label}>Password Baru</Text>
-              <PasswordInput 
-                value={newPassword} 
-                onChangeText={setNewPassword} 
-                placeholder="Minimal 6 karakter" 
+              <PasswordInput
+                value={newPassword}
+                onChangeText={setNewPassword}
+                placeholder="Minimal 6 karakter"
               />
 
               <Text style={styles.label}>Konfirmasi Password Baru</Text>
-              <PasswordInput 
-                value={confirmPassword} 
-                onChangeText={setConfirmPassword} 
-                placeholder="Ulangi password baru" 
+              <PasswordInput
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                placeholder="Ulangi password baru"
               />
 
-              <Pressable 
-                style={({ pressed }) => [styles.saveButton, pressed && styles.saveButtonPressed]} 
-                onPress={handleChangePassword} 
+              <Pressable
+                style={({ pressed }) => [styles.saveButton, pressed && styles.saveButtonPressed]}
+                onPress={handleChangePassword}
                 disabled={isSaving}
               >
                 {isSaving ? <ActivityIndicator color={COLORS.background} /> : <Text style={styles.saveButtonText}>Ubah Password</Text>}
@@ -457,11 +470,11 @@ export default function AccountSettingsScreen({ navigation }) {
               <Text style={styles.label}>Preferensi Gender Parfum (Pilih Satu)</Text>
               <View style={styles.chipRow}>
                 {PREF_GENDER_OPTIONS.map((opt) => (
-                  <Chip 
-                    key={opt.value} 
-                    label={opt.label} 
-                    active={profile.pref_gender === opt.value} 
-                    onPress={() => setProfile({ ...profile, pref_gender: opt.value })} 
+                  <Chip
+                    key={opt.value}
+                    label={opt.label}
+                    active={profile.pref_gender === opt.value}
+                    onPress={() => setProfile({ ...profile, pref_gender: opt.value })}
                   />
                 ))}
               </View>
@@ -469,11 +482,11 @@ export default function AccountSettingsScreen({ navigation }) {
               <Text style={styles.label}>Aroma Favorit (Boleh Lebih Dari Satu)</Text>
               <View style={styles.chipRow}>
                 {AROMA_OPTIONS.map((aroma) => (
-                  <Chip 
-                    key={aroma} 
-                    label={aroma} 
-                    active={isMultiValueActive("pref_aroma", aroma)} 
-                    onPress={() => toggleMultiValue("pref_aroma", aroma)} 
+                  <Chip
+                    key={aroma}
+                    label={aroma}
+                    active={isMultiValueActive("pref_aroma", aroma)}
+                    onPress={() => toggleMultiValue("pref_aroma", aroma)}
                   />
                 ))}
               </View>
@@ -481,18 +494,18 @@ export default function AccountSettingsScreen({ navigation }) {
               <Text style={styles.label}>Daya Tahan yang Disukai (Boleh Lebih Dari Satu)</Text>
               <View style={styles.chipRow}>
                 {LONGEVITY_OPTIONS.map((opt) => (
-                  <Chip 
-                    key={opt.value} 
-                    label={opt.label} 
-                    active={isMultiValueActive("pref_longevity", opt.value)} 
-                    onPress={() => toggleMultiValue("pref_longevity", opt.value)} 
+                  <Chip
+                    key={opt.value}
+                    label={opt.label}
+                    active={isMultiValueActive("pref_longevity", opt.value)}
+                    onPress={() => toggleMultiValue("pref_longevity", opt.value)}
                   />
                 ))}
               </View>
 
-              <Pressable 
-                style={({ pressed }) => [styles.saveButton, pressed && styles.saveButtonPressed]} 
-                onPress={handleSavePreference} 
+              <Pressable
+                style={({ pressed }) => [styles.saveButton, pressed && styles.saveButtonPressed]}
+                onPress={handleSavePreference}
                 disabled={isSaving}
               >
                 {isSaving ? <ActivityIndicator color={COLORS.background} /> : <Text style={styles.saveButtonText}>Simpan Preferensi</Text>}
@@ -508,22 +521,22 @@ export default function AccountSettingsScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   centerContainer: { flex: 1, backgroundColor: COLORS.background, alignItems: "center", justifyContent: "center" },
-  
-  // Segmented Tabs
-  tabContainer: { 
-    flexDirection: "row", 
-    backgroundColor: COLORS.surface, 
-    margin: 16, 
-    padding: 4, 
+
+  tabContainer: {
+    flexDirection: "row",
+    backgroundColor: COLORS.surface,
+    margin: 16,
+    padding: 4,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  tabButton: { 
-    flex: 1, 
+  tabButton: {
+    flex: 1,
     flexDirection: "row",
-    paddingVertical: 10, 
-    alignItems: "center", 
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    alignItems: "center",
     justifyContent: "center",
     borderRadius: 8,
   },
@@ -531,17 +544,16 @@ const styles = StyleSheet.create({
   tabText: { color: COLORS.textMuted, fontSize: 13, fontWeight: "600" },
   tabTextActive: { color: COLORS.background, fontWeight: "700" },
 
-  // Toast / Floating Message
-  toastBanner: { 
+  toastBanner: {
     position: "absolute",
     top: 70,
     alignSelf: "center",
     zIndex: 10,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: COLORS.surface, 
+    backgroundColor: COLORS.surface,
     paddingVertical: 12,
-    paddingHorizontal: 20, 
+    paddingHorizontal: 20,
     borderRadius: 24,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
@@ -551,11 +563,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  toastText: { color: COLORS.text, fontSize: 13, fontWeight: "600", marginLeft: 8 },
+  toastText: { color: COLORS.text, fontSize: 13, fontWeight: "600", marginLeft: 8, flexShrink: 1 },
 
-  scrollContent: { paddingHorizontal: 16, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 16 },
 
-  // Form Card / Container
   formCard: {
     backgroundColor: COLORS.surface,
     padding: 20,
@@ -570,15 +581,18 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
 
-  // Avatar Area
   avatarSection: { alignItems: "center", marginBottom: 24, marginTop: 8 },
   avatarWrapper: { position: "relative" },
   avatar: { width: 100, height: 100, borderRadius: 50 },
-  avatarPlaceholder: { 
-    width: 100, height: 100, borderRadius: 50, 
-    backgroundColor: COLORS.background, 
-    borderWidth: 1, borderColor: COLORS.border, 
-    alignItems: "center", justifyContent: "center" 
+  avatarPlaceholder: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: "center",
+    justifyContent: "center",
   },
   avatarBadge: {
     position: "absolute",
@@ -595,49 +609,45 @@ const styles = StyleSheet.create({
   },
   avatarHelperText: { color: COLORS.textMuted, fontSize: 12, marginTop: 12 },
 
-  // Header Icons for sub-tabs
   iconHeader: { alignItems: "center", marginBottom: 24, marginTop: 8 },
   iconCircle: { width: 64, height: 64, borderRadius: 32, backgroundColor: `${COLORS.primary}15`, alignItems: "center", justifyContent: "center", marginBottom: 12 },
   iconHeaderTitle: { color: COLORS.text, fontSize: 18, fontWeight: "700", marginBottom: 6 },
   iconHeaderSub: { color: COLORS.textMuted, fontSize: 13, textAlign: "center", lineHeight: 20, paddingHorizontal: 10 },
 
-  // Typography & Inputs
   label: { color: COLORS.text, fontSize: 13, fontWeight: "600", marginTop: 16, marginBottom: 8 },
-  input: { 
-    backgroundColor: COLORS.background, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: 10, 
-    paddingHorizontal: 16, 
-    paddingVertical: 14, 
+  input: {
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     color: COLORS.text,
     fontSize: 14,
   },
   textArea: { height: 100, textAlignVertical: "top" },
 
-  // Chips
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  chip: { 
-    backgroundColor: COLORS.background, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: 20, 
-    paddingVertical: 8, 
-    paddingHorizontal: 16 
+  chip: {
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 20,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
   },
   chipActive: { backgroundColor: `${COLORS.primary}15`, borderColor: COLORS.primary },
   chipText: { color: COLORS.textMuted, fontSize: 13, fontWeight: "500" },
   chipTextActive: { color: COLORS.primary, fontWeight: "700" },
 
-  // Button
-  saveButton: { 
+  saveButton: {
     flexDirection: "row",
-    backgroundColor: COLORS.primary, 
-    borderRadius: 12, 
-    paddingVertical: 16, 
+    backgroundColor: COLORS.primary,
+    borderRadius: 12,
+    paddingVertical: 16,
     alignItems: "center",
-    justifyContent: "center", 
-    marginTop: 32, 
+    justifyContent: "center",
+    marginTop: 32,
     marginBottom: 8,
     shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 4 },

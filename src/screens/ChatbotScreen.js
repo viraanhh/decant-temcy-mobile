@@ -1,4 +1,3 @@
-
 import { useState, useRef } from "react";
 import {
   View,
@@ -9,6 +8,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -31,10 +31,6 @@ const QUICK_PROMPTS = [
   "Parfum cowok yang tahan lama",
   "Aroma floral yang cocok buat cewek",
 ];
-
-// ==========================================
-// RECOMMENDATION PRODUCT CARD
-// ==========================================
 
 function RecommendationCard({ item, navigation }) {
   const product = item.product;
@@ -77,11 +73,7 @@ function RecommendationCard({ item, navigation }) {
   );
 }
 
-// ==========================================
-// CHAT BUBBLE
-// ==========================================
-
-function ChatBubble({ message, navigation }) {
+function ChatBubble({ message, navigation, bubbleMaxWidth }) {
   const isBot = message.sender === "bot";
 
   return (
@@ -95,10 +87,13 @@ function ChatBubble({ message, navigation }) {
         <View
           style={[
             styles.bubble,
+            { maxWidth: bubbleMaxWidth },
             isBot ? styles.bubbleBot : styles.bubbleUser,
           ]}
         >
-          <Text style={styles.bubbleText}>{message.text}</Text>
+          <Text style={[styles.bubbleText, !isBot && { color: COLORS.onPrimary }]}>
+            {message.text}
+          </Text>
         </View>
       </View>
 
@@ -117,11 +112,12 @@ function ChatBubble({ message, navigation }) {
   );
 }
 
-// ==========================================
-// MAIN CHATBOT SCREEN
-// ==========================================
-
 function ChatbotScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const isSmallScreen = width < 365;
+  const bubbleMaxWidth = Math.min(width * 0.8, 460);
+  const quickPromptWidth = isSmallScreen ? "100%" : "48%";
+
   const [messages, setMessages] = useState([
     {
       id: "0",
@@ -138,16 +134,9 @@ function ChatbotScreen({ navigation }) {
   );
 
   const listRef = useRef(null);
-
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
-
-  const panCompensation =
-    Platform.OS === "android" ? keyboardHeight : 0;
-
-  // ==========================================
-  // RESET CHAT
-  // ==========================================
+  const panCompensation = Platform.OS === "android" ? keyboardHeight : 0;
 
   const handleResetChat = () => {
     if (isSending) return;
@@ -164,13 +153,8 @@ function ChatbotScreen({ navigation }) {
     setInput("");
   };
 
-  // ==========================================
-  // SEND MESSAGE
-  // ==========================================
-
   const handleSend = async () => {
     const messageText = input.trim();
-
     if (!messageText || isSending) return;
 
     const userMessage = {
@@ -184,36 +168,22 @@ function ChatbotScreen({ navigation }) {
     setIsSending(true);
 
     try {
-      // Kirim pesan ke backend chatbot
       const { reply, recommendations } = await sendChatMessage(
         messageText,
         sessionId
       );
 
-      // Ambil detail produk berdasarkan product_id
       const recommendationItems = await Promise.all(
         (recommendations || []).map(async (item) => {
           try {
             const product = await getProductById(item.product_id);
-
-            return {
-              ...item,
-              product,
-            };
-          } catch (error) {
-            console.log(
-              "[Chatbot] Gagal mengambil detail produk:",
-              item.product_id,
-              error.message
-            );
-
-            // Tetap tampilkan card meskipun detail produk gagal dimuat
+            return { ...item, product };
+          } catch {
             return item;
           }
         })
       );
 
-      // Tampilkan balasan chatbot beserta rekomendasi
       const botMessage = {
         id: `bot-${Date.now()}`,
         sender: "bot",
@@ -222,12 +192,7 @@ function ChatbotScreen({ navigation }) {
       };
 
       setMessages((prev) => [...prev, botMessage]);
-    } catch (error) {
-      console.error(
-        "[ChatbotScreen] Error:",
-        error.response?.data || error.message
-      );
-
+    } catch {
       setMessages((prev) => [
         ...prev,
         {
@@ -240,16 +205,10 @@ function ChatbotScreen({ navigation }) {
       setIsSending(false);
 
       setTimeout(() => {
-        listRef.current?.scrollToEnd({
-          animated: true,
-        });
+        listRef.current?.scrollToEnd({ animated: true });
       }, 100);
     }
   };
-
-  // ==========================================
-  // RENDER
-  // ==========================================
 
   return (
     <KeyboardAvoidingView
@@ -259,28 +218,21 @@ function ChatbotScreen({ navigation }) {
       <View
         style={[
           styles.container,
-          {
-            paddingTop: insets.top + panCompensation,
-          },
+          { paddingTop: insets.top + panCompensation },
         ]}
       >
-        {/* HEADER */}
         <View style={styles.headerRow}>
           <Pressable
             onPress={() => navigation.goBack()}
             style={styles.backButton}
             hitSlop={10}
           >
-            <Ionicons
-              name="chevron-back"
-              size={22}
-              color={COLORS.text}
-            />
+            <Ionicons name="chevron-back" size={22} color={COLORS.text} />
           </Pressable>
 
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>Mincy</Text>
-            <Text style={styles.headerSubtitle}>
+            <Text style={styles.headerSubtitle} numberOfLines={1}>
               Online · Siap bantu cari parfum
             </Text>
           </View>
@@ -290,16 +242,11 @@ function ChatbotScreen({ navigation }) {
             onPress={handleResetChat}
             disabled={isSending}
           >
-            <Ionicons
-              name="refresh"
-              size={13}
-              color={COLORS.primary}
-            />
+            <Ionicons name="refresh" size={13} color={COLORS.primary} />
             <Text style={styles.resetText}>Reset</Text>
           </Pressable>
         </View>
 
-        {/* CHAT LIST */}
         <FlatList
           ref={listRef}
           data={messages}
@@ -310,38 +257,29 @@ function ChatbotScreen({ navigation }) {
             <ChatBubble
               message={item}
               navigation={navigation}
+              bubbleMaxWidth={bubbleMaxWidth}
             />
           )}
           onContentSizeChange={() =>
-            listRef.current?.scrollToEnd({
-              animated: true,
-            })
+            listRef.current?.scrollToEnd({ animated: true })
           }
         />
 
-        {/* LOADING */}
         {isSending && (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator
-              color={COLORS.primary}
-              size="small"
-            />
+            <ActivityIndicator color={COLORS.primary} size="small" />
           </View>
         )}
 
-        {/* QUICK PROMPTS */}
         {messages.length === 1 && (
           <View style={styles.quickPromptWrap}>
             {QUICK_PROMPTS.map((prompt) => (
               <Pressable
                 key={prompt}
-                style={styles.quickPromptChip}
+                style={[styles.quickPromptChip, { width: quickPromptWidth }]}
                 onPress={() => setInput(prompt)}
               >
-                <Text
-                  style={styles.quickPromptText}
-                  numberOfLines={2}
-                >
+                <Text style={styles.quickPromptText} numberOfLines={2}>
                   {prompt}
                 </Text>
               </Pressable>
@@ -349,14 +287,10 @@ function ChatbotScreen({ navigation }) {
           </View>
         )}
 
-        {/* INPUT */}
         <View
           style={[
             styles.inputRow,
-            {
-              paddingBottom:
-                12 + (keyboardHeight > 0 ? 0 : insets.bottom),
-            },
+            { paddingBottom: 12 + (keyboardHeight > 0 ? 0 : insets.bottom) },
           ]}
         >
           <AppTextInput
@@ -368,10 +302,7 @@ function ChatbotScreen({ navigation }) {
           />
 
           <Pressable
-            style={[
-              styles.sendButton,
-              isSending && styles.sendButtonDisabled,
-            ]}
+            style={[styles.sendButton, isSending && styles.sendButtonDisabled]}
             onPress={handleSend}
             disabled={isSending}
           >
@@ -383,20 +314,9 @@ function ChatbotScreen({ navigation }) {
   );
 }
 
-// ==========================================
-// STYLES
-// ==========================================
-
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
+  flex: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: COLORS.background },
 
   headerRow: {
     flexDirection: "row",
@@ -408,22 +328,9 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
     backgroundColor: COLORS.surface,
   },
-
-  backButton: {
-    padding: 4,
-  },
-
-  headerTitle: {
-    color: COLORS.text,
-    fontSize: 15,
-    fontWeight: "700",
-  },
-
-  headerSubtitle: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    marginTop: 2,
-  },
+  backButton: { padding: 4 },
+  headerTitle: { color: COLORS.text, fontSize: 15, fontWeight: "700" },
+  headerSubtitle: { color: COLORS.textMuted, fontSize: 11, marginTop: 2 },
 
   resetButton: {
     flexDirection: "row",
@@ -435,60 +342,26 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingVertical: 6,
     paddingHorizontal: 12,
+    flexShrink: 0,
   },
+  resetText: { color: COLORS.primary, fontSize: 12, fontWeight: "600" },
 
-  resetText: {
-    color: COLORS.primary,
-    fontSize: 12,
-    fontWeight: "600",
-  },
+  chatContent: { padding: 16, gap: 10 },
 
-  chatContent: {
-    padding: 16,
-    gap: 10,
-  },
+  bubbleRow: { flexDirection: "row" },
+  bubbleRowLeft: { justifyContent: "flex-start" },
+  bubbleRowRight: { justifyContent: "flex-end" },
 
-  bubbleRow: {
-    flexDirection: "row",
-  },
-
-  bubbleRowLeft: {
-    justifyContent: "flex-start",
-  },
-
-  bubbleRowRight: {
-    justifyContent: "flex-end",
-  },
-
-  bubble: {
-    maxWidth: "80%",
-    borderRadius: 12,
-    padding: 10,
-  },
-
+  bubble: { borderRadius: 12, padding: 12 },
   bubbleBot: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+  bubbleUser: { backgroundColor: COLORS.primary },
+  bubbleText: { color: COLORS.text, fontSize: 13, lineHeight: 19 },
 
-  bubbleUser: {
-    backgroundColor: COLORS.primary,
-  },
-
-  bubbleText: {
-    color: COLORS.text,
-    fontSize: 13,
-  },
-
-  // RECOMMENDATION CARDS
-
-  recommendationList: {
-    marginTop: 8,
-    marginLeft: 4,
-    gap: 10,
-  },
-
+  recommendationList: { marginTop: 8, marginLeft: 4, gap: 10 },
   recommendationCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -499,52 +372,30 @@ const styles = StyleSheet.create({
     padding: 10,
     gap: 12,
   },
-
   recommendationImage: {
-    width: 75,
-    height: 85,
+    width: 72,
+    height: 82,
     borderRadius: 8,
     backgroundColor: COLORS.background,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
+  recommendationInfo: { flex: 1, gap: 4 },
+  recommendationBrand: { color: COLORS.primary, fontSize: 11, fontWeight: "700" },
+  recommendationName: { color: COLORS.text, fontSize: 13, fontWeight: "700" },
+  recommendationLink: { color: COLORS.textMuted, fontSize: 11, marginTop: 4 },
 
-  recommendationInfo: {
-    flex: 1,
-    gap: 4,
-  },
-
-  recommendationBrand: {
-    color: COLORS.primary,
-    fontSize: 11,
-    fontWeight: "700",
-  },
-
-  recommendationName: {
-    color: COLORS.text,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-
-  recommendationLink: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    marginTop: 4,
-  },
-
-  loadingContainer: {
-    paddingLeft: 16,
-    paddingBottom: 6,
-  },
+  loadingContainer: { paddingLeft: 16, paddingBottom: 6 },
 
   quickPromptWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
+    justifyContent: "space-between",
     gap: 8,
     paddingHorizontal: 16,
     paddingBottom: 10,
   },
-
   quickPromptChip: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -552,13 +403,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 8,
     paddingHorizontal: 12,
-    maxWidth: "47%",
   },
-
-  quickPromptText: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-  },
+  quickPromptText: { color: COLORS.textMuted, fontSize: 11, lineHeight: 15 },
 
   inputRow: {
     flexDirection: "row",
@@ -568,7 +414,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
-
   input: {
     flex: 1,
     backgroundColor: COLORS.surface,
@@ -578,22 +423,14 @@ const styles = StyleSheet.create({
     padding: 10,
     color: COLORS.text,
   },
-
   sendButton: {
     backgroundColor: COLORS.primary,
     borderRadius: 8,
     paddingHorizontal: 16,
     justifyContent: "center",
   },
-
-  sendButtonDisabled: {
-    opacity: 0.5,
-  },
-
-  sendButtonText: {
-    color: COLORS.onPrimary,
-    fontWeight: "600",
-  },
+  sendButtonDisabled: { opacity: 0.5 },
+  sendButtonText: { color: COLORS.onPrimary, fontWeight: "600" },
 });
 
 export default withLoginGuard(ChatbotScreen, "chatbot");

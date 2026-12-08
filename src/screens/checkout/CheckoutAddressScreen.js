@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Linking,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { COLORS } from "../../constants/colors";
 import { useAddress } from "../../context/AddressContext";
@@ -16,7 +17,7 @@ import { getActiveStores } from "../../services/storeService";
 import ContactAdminButton from "../../components/ContactAdminButton";
 
 export default function CheckoutAddressScreen({ navigation, route }) {
-  // Ambil ID produk yang dipilih dari halaman sebelumnya
+  const insets = useSafeAreaInsets();
   const selectedIds = route?.params?.selectedIds;
 
   const {
@@ -35,7 +36,6 @@ export default function CheckoutAddressScreen({ navigation, route }) {
   const [storesError, setStoresError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Muat cabang aktif saat memilih Ambil di Toko
   useEffect(() => {
     if (deliveryMethod !== "pickup" || storesLoaded) return;
 
@@ -67,7 +67,6 @@ export default function CheckoutAddressScreen({ navigation, route }) {
       ? !!selectedStore
       : !!selectedAddress;
 
-  // Lanjut ke halaman Checkout Shipping
   const handleContinue = () => {
     navigation.navigate("CheckoutShipping", {
       deliveryMethod,
@@ -87,7 +86,6 @@ export default function CheckoutAddressScreen({ navigation, route }) {
         Langkah 1 dari 3 · Metode Penerimaan
       </Text>
 
-      {/* Pilihan metode penerimaan */}
       <View style={styles.methodRow}>
         <Pressable
           style={[
@@ -126,7 +124,6 @@ export default function CheckoutAddressScreen({ navigation, route }) {
         </Pressable>
       </View>
 
-      {/* Konten berdasarkan metode penerimaan */}
       {deliveryMethod === "pickup" ? (
         <ScrollView
           style={{ flex: 1 }}
@@ -187,7 +184,7 @@ export default function CheckoutAddressScreen({ navigation, route }) {
                 }
               >
                 <View style={styles.addressHeader}>
-                  <Text style={styles.addressLabel}>
+                  <Text style={styles.addressLabel} numberOfLines={1}>
                     {store.name}
                   </Text>
 
@@ -267,7 +264,7 @@ export default function CheckoutAddressScreen({ navigation, route }) {
               onPress={() => selectAddress(item.id)}
             >
               <View style={styles.addressHeader}>
-                <Text style={styles.addressLabel}>
+                <Text style={styles.addressLabel} numberOfLines={1}>
                   {item.label}
                 </Text>
 
@@ -308,8 +305,7 @@ export default function CheckoutAddressScreen({ navigation, route }) {
         />
       )}
 
-      {/* Tombol lanjut */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 4) }]}>
         <Pressable
           style={[
             styles.continueButton,
@@ -353,6 +349,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     alignItems: "center",
+    justifyContent: "center",
   },
 
   methodChipActive: {
@@ -363,6 +360,7 @@ const styles = StyleSheet.create({
   methodChipText: {
     color: COLORS.textMuted,
     fontSize: 13,
+    textAlign: "center",
   },
 
   methodChipTextActive: {
@@ -430,6 +428,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontWeight: "600",
     fontSize: 14,
+    flexShrink: 1,
   },
 
   defaultBadge: {
@@ -440,6 +439,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     paddingHorizontal: 6,
     paddingVertical: 1,
+    flexShrink: 0,
   },
 
   addressText: {

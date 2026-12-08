@@ -1,6 +1,16 @@
 import { useState } from "react";
-import { View, Text, FlatList, ScrollView, Pressable, StyleSheet, ActivityIndicator, RefreshControl } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  View,
+  Text,
+  FlatList,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  RefreshControl,
+  useWindowDimensions,
+} from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { COLORS } from "../constants/colors";
@@ -12,7 +22,7 @@ function formatRupiah(amount) {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(amount);
 }
 
-function CartItemRow({ item, selected, onToggle, onIncrease, onDecrease, onRemove, disabled }) {
+function CartItemRow({ item, selected, onToggle, onIncrease, onDecrease, onRemove, disabled, isSmallScreen }) {
   return (
     <View style={[styles.itemRow, selected && styles.itemRowSelected, disabled && styles.itemRowDisabled]}>
       <Pressable onPress={onToggle} hitSlop={10} style={styles.checkbox}>
@@ -24,15 +34,20 @@ function CartItemRow({ item, selected, onToggle, onIncrease, onDecrease, onRemov
       </Pressable>
       <ProductImage
         filename={item.product?.image_filename}
-        style={styles.itemImagePlaceholder}
+        style={[
+          styles.itemImagePlaceholder,
+          isSmallScreen && { width: 44, height: 44, marginRight: 8 },
+        ]}
         iconSize={20}
       />
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, paddingRight: 6 }}>
         <Text style={styles.itemName} numberOfLines={1}>{item.product?.product_name || "Produk"}</Text>
         <Text style={styles.itemVariant}>{item.variantSizeMl}ml</Text>
-        <Text style={styles.itemPrice}>{formatRupiah(item.variant?.price)}</Text>
+        <Text style={[styles.itemPrice, isSmallScreen && { fontSize: 12 }]}>
+          {formatRupiah(item.variant?.price)}
+        </Text>
       </View>
-      <View style={styles.qtyControls}>
+      <View style={[styles.qtyControls, isSmallScreen && { gap: 5 }]}>
         <Pressable style={styles.qtyButton} onPress={onDecrease} disabled={disabled}>
           <Text style={styles.qtyButtonText}>−</Text>
         </Pressable>
@@ -41,7 +56,7 @@ function CartItemRow({ item, selected, onToggle, onIncrease, onDecrease, onRemov
           <Text style={styles.qtyButtonText}>+</Text>
         </Pressable>
       </View>
-      <Pressable onPress={onRemove} style={{ marginLeft: 10 }} disabled={disabled} hitSlop={10}>
+      <Pressable onPress={onRemove} style={{ marginLeft: isSmallScreen ? 6 : 10 }} disabled={disabled} hitSlop={10}>
         <Text style={{ color: COLORS.textFaint, fontSize: 16 }}>✕</Text>
       </Pressable>
     </View>
@@ -49,12 +64,16 @@ function CartItemRow({ item, selected, onToggle, onIncrease, onDecrease, onRemov
 }
 
 export default function CartScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const emptyCardMaxWidth = Math.min(width - 48, 420);
+
   const { items, loading, error, refreshCart, updateQuantity, removeFromCart, totalItems } = useCart();
   const { user } = useAuth();
 
   const [notice, setNotice] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
-  // Simpan yang TIDAK dipilih, jadi item baru otomatis terpilih
   const [deselected, setDeselected] = useState([]);
 
   const selectedItems = items.filter((i) => !deselected.includes(i.cartItemId));
@@ -135,7 +154,7 @@ export default function CartScreen({ navigation }) {
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
         >
-          <View style={styles.emptyIllustrationCard}>
+          <View style={[styles.emptyIllustrationCard, { maxWidth: emptyCardMaxWidth }]}>
             <View style={styles.emptyIconCircle}>
               <Ionicons name="cart-outline" size={48} color={COLORS.primary} />
             </View>
@@ -143,8 +162,8 @@ export default function CartScreen({ navigation }) {
             <Text style={styles.emptySubtitle}>
               Wah, keranjangmu masih kosong nih. Yuk, temukan aroma parfum favoritmu dan mulai isi keranjang!
             </Text>
-            <Pressable 
-              style={({ pressed }) => [styles.exploreButton, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]} 
+            <Pressable
+              style={({ pressed }) => [styles.exploreButton, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]}
               onPress={() => navigation.navigate("Katalog")}
             >
               <Ionicons name="storefront-outline" size={18} color={COLORS.background} />
@@ -196,6 +215,7 @@ export default function CartScreen({ navigation }) {
             item={item}
             selected={!deselected.includes(item.cartItemId)}
             disabled={loading}
+            isSmallScreen={isSmallScreen}
             onToggle={() => toggleItem(item.cartItemId)}
             onIncrease={() => handleIncrease(item)}
             onDecrease={() => handleDecrease(item)}
@@ -204,7 +224,7 @@ export default function CartScreen({ navigation }) {
         )}
       />
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom + 8, 16) }]}>
         <View style={styles.subtotalRow}>
           <Text style={styles.subtotalLabel}>Subtotal ({selectedCount} item dipilih)</Text>
           <Text style={styles.subtotalValue}>{formatRupiah(selectedSubtotal)}</Text>
@@ -224,8 +244,7 @@ export default function CartScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   emptyContainer: { flex: 1, backgroundColor: COLORS.background, alignItems: "center", justifyContent: "center", padding: 24 },
-  
-  // Empty State Styles
+
   emptyScroll: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   emptyIllustrationCard: {
     width: "100%",
@@ -254,15 +273,15 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { color: COLORS.text, fontSize: 20, fontWeight: "800", marginBottom: 8, textAlign: "center" },
   emptySubtitle: { color: COLORS.textMuted, fontSize: 13, lineHeight: 20, textAlign: "center", marginBottom: 24 },
-  
-  exploreButton: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    justifyContent: "center", 
-    gap: 8, 
-    backgroundColor: COLORS.primary, 
-    borderRadius: 14, 
-    paddingVertical: 16, 
+
+  exploreButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: COLORS.primary,
+    borderRadius: 14,
+    paddingVertical: 16,
     paddingHorizontal: 24,
     width: "100%",
     shadowColor: COLORS.primary,
@@ -284,19 +303,19 @@ const styles = StyleSheet.create({
   itemRow: { flexDirection: "row", alignItems: "center", backgroundColor: COLORS.surface, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: COLORS.border },
   itemRowSelected: { borderColor: `${COLORS.primary}80` },
   itemRowDisabled: { opacity: 0.6 },
-  checkbox: { marginRight: 8 },
-  itemImagePlaceholder: { width: 50, height: 50, borderRadius: 6, backgroundColor: COLORS.surfaceLight, marginRight: 10 },
+  checkbox: { marginRight: 8, flexShrink: 0 },
+  itemImagePlaceholder: { width: 50, height: 50, borderRadius: 6, backgroundColor: COLORS.surfaceLight, marginRight: 10, flexShrink: 0 },
   itemName: { color: COLORS.text, fontSize: 13, fontWeight: "600" },
   itemVariant: { color: COLORS.textMuted, fontSize: 11, marginTop: 2 },
   itemPrice: { color: COLORS.primary, fontSize: 13, fontWeight: "600", marginTop: 4 },
-  qtyControls: { flexDirection: "row", alignItems: "center", gap: 8 },
+  qtyControls: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
   qtyButton: { width: 26, height: 26, borderRadius: 6, borderWidth: 1, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
   qtyButtonText: { color: COLORS.text, fontSize: 14 },
   qtyText: { color: COLORS.text, fontSize: 13, minWidth: 16, textAlign: "center" },
-  footer: { padding: 16, borderTopWidth: 1, borderTopColor: COLORS.border, backgroundColor: COLORS.background },
-  subtotalRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 12 },
-  subtotalLabel: { color: COLORS.textMuted, fontSize: 13 },
-  subtotalValue: { color: COLORS.text, fontSize: 16, fontWeight: "700" },
+  footer: { paddingHorizontal: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: COLORS.border, backgroundColor: COLORS.background },
+  subtotalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 8 },
+  subtotalLabel: { color: COLORS.textMuted, fontSize: 13, flexShrink: 1 },
+  subtotalValue: { color: COLORS.text, fontSize: 16, fontWeight: "700", flexShrink: 0 },
   checkoutButton: { backgroundColor: COLORS.primary, borderRadius: 8, padding: 14, alignItems: "center" },
   checkoutButtonDisabled: { backgroundColor: COLORS.surfaceLight },
   checkoutButtonText: { color: COLORS.onPrimary, fontWeight: "600" },

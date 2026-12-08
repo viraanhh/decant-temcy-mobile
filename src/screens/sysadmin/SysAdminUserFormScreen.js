@@ -1,9 +1,26 @@
 import React, { useState, useEffect, useRef } from "react";
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Platform, ScrollView, KeyboardAvoidingView, Modal } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  Platform,
+  ScrollView,
+  KeyboardAvoidingView,
+  Modal,
+  useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
-import { createSysAdminUser, updateSysAdminUser, setSysAdminUserRole, resetSysAdminUserPassword } from "../../services/adminService";
+import {
+  createSysAdminUser,
+  updateSysAdminUser,
+  setSysAdminUserRole,
+  resetSysAdminUserPassword,
+} from "../../services/adminService";
 import { useAuth } from "../../context/AuthContext";
 import AppTextInput from "../../components/AppTextInput";
 
@@ -21,6 +38,10 @@ const formatPhoneNumber = (text) => {
 };
 
 export default function SysAdminUserFormScreen({ route, navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const modalMaxWidth = Math.min(width - 32, 340);
+
   const { user: me } = useAuth();
   const existing = route?.params?.user;
   const isEdit = !!existing;
@@ -78,13 +99,13 @@ export default function SysAdminUserFormScreen({ route, navigation }) {
       setForm((prev) => ({ ...prev, [key]: value }));
     }
   };
-  
+
   const errMsg = (err, fallback) => err?.response?.data?.message || err?.message || fallback;
 
   const handleSave = async () => {
-    if (!form.full_name || !form.email) return; 
-    if (!isEdit && (!form.password || form.password.length < 8)) return; 
-    if (roleChanged && !roleAuth) return; 
+    if (!form.full_name || !form.email) return;
+    if (!isEdit && (!form.password || form.password.length < 8)) return;
+    if (roleChanged && !roleAuth) return;
 
     setIsSaving(true);
     try {
@@ -119,7 +140,7 @@ export default function SysAdminUserFormScreen({ route, navigation }) {
   const handleResetPassword = async () => {
     if (!resetForm.new_password || !resetForm.sysadmin_password) return;
     if (resetForm.new_password.length < 8) return;
-    
+
     setIsResetting(true);
     try {
       await resetSysAdminUserPassword(existing.user_id, resetForm);
@@ -134,49 +155,55 @@ export default function SysAdminUserFormScreen({ route, navigation }) {
 
   return (
     <View style={styles.container}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+      >
         <ScrollView
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.md, paddingBottom: 60 }}
+          contentContainerStyle={{
+            padding: SPACING.lg,
+            gap: SPACING.md,
+            paddingBottom: Math.max(insets.bottom + 36, 60),
+          }}
         >
-          {/* SECTION: IDENTITAS PENGGUNA */}
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Identitas Pengguna</Text>
-            
+
             <Text style={styles.label}>Nama Lengkap <Text style={{ color: "#EF4444" }}>*</Text></Text>
-            <AppTextInput 
-              style={styles.input} 
-              value={form.full_name} 
-              onChangeText={(v) => setField("full_name", v)} 
-              placeholder="Masukkan nama lengkap" 
+            <AppTextInput
+              style={styles.input}
+              value={form.full_name}
+              onChangeText={(v) => setField("full_name", v)}
+              placeholder="Masukkan nama lengkap"
               placeholderTextColor={COLORS.textMuted}
             />
 
             <Text style={styles.label}>Alamat Email <Text style={{ color: "#EF4444" }}>*</Text></Text>
-            <AppTextInput 
-              style={styles.input} 
-              value={form.email} 
-              onChangeText={(v) => setField("email", v)} 
-              placeholder="email@example.com" 
+            <AppTextInput
+              style={styles.input}
+              value={form.email}
+              onChangeText={(v) => setField("email", v)}
+              placeholder="email@example.com"
               placeholderTextColor={COLORS.textMuted}
-              keyboardType="email-address" 
-              autoCapitalize="none" 
+              keyboardType="email-address"
+              autoCapitalize="none"
             />
 
             <Text style={styles.label}>Nomor Telepon (Opsional)</Text>
-            <AppTextInput 
-              style={styles.input} 
-              value={form.phone} 
-              onChangeText={(v) => setField("phone", v)} 
-              placeholder="0812-3456-7890" 
+            <AppTextInput
+              style={styles.input}
+              value={form.phone}
+              onChangeText={(v) => setField("phone", v)}
+              placeholder="0812-3456-7890"
               placeholderTextColor={COLORS.textMuted}
-              keyboardType="phone-pad" 
-              maxLength={15} 
+              keyboardType="phone-pad"
+              maxLength={15}
             />
           </View>
 
-          {/* SECTION: PENGATURAN ROLE (HAK AKSES) */}
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Hak Akses (Role)</Text>
             <View style={styles.chipRow}>
@@ -186,19 +213,19 @@ export default function SysAdminUserFormScreen({ route, navigation }) {
                   <Pressable
                     key={r}
                     style={[
-                      styles.chip, 
-                      isActive && styles.chipActive, 
-                      isSelf && styles.chipDisabled
+                      styles.chip,
+                      isActive && styles.chipActive,
+                      isSelf && styles.chipDisabled,
                     ]}
                     onPress={() => setField("role", r)}
                     disabled={isSelf}
                   >
-                    <Ionicons 
-                      name={ROLE_ICON[r]} 
-                      size={18} 
-                      color={isActive ? COLORS.primary : COLORS.textMuted} 
+                    <Ionicons
+                      name={ROLE_ICON[r]}
+                      size={16}
+                      color={isActive ? COLORS.primary : COLORS.textMuted}
                     />
-                    <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
+                    <Text style={[styles.chipText, isActive && styles.chipTextActive]} numberOfLines={1}>
                       {ROLE_LABEL[r]}
                     </Text>
                   </Pressable>
@@ -234,7 +261,6 @@ export default function SysAdminUserFormScreen({ route, navigation }) {
             )}
           </View>
 
-          {/* SECTION: PASSWORD AWAL (KHUSUS TAMBAH AKUN BARU) */}
           {!isEdit && (
             <View style={styles.sectionCard}>
               <Text style={styles.sectionTitle}>Kata Sandi Awal</Text>
@@ -255,10 +281,9 @@ export default function SysAdminUserFormScreen({ route, navigation }) {
             </View>
           )}
 
-          {/* TOMBOL SIMPAN UTAMA */}
-          <Pressable 
-            style={({ pressed }) => [styles.saveButton, pressed && { opacity: 0.8 }]} 
-            onPress={handleSave} 
+          <Pressable
+            style={({ pressed }) => [styles.saveButton, pressed && { opacity: 0.8 }]}
+            onPress={handleSave}
             disabled={isSaving}
           >
             {isSaving ? (
@@ -271,7 +296,6 @@ export default function SysAdminUserFormScreen({ route, navigation }) {
             )}
           </Pressable>
 
-          {/* SECTION: RESET PASSWORD (KHUSUS EDIT) */}
           {isEdit && (
             <View style={[styles.sectionCard, { borderColor: "rgba(245, 158, 11, 0.3)" }]}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
@@ -310,9 +334,9 @@ export default function SysAdminUserFormScreen({ route, navigation }) {
                 </Pressable>
               </View>
 
-              <Pressable 
-                style={({ pressed }) => [styles.resetButton, pressed && { opacity: 0.8 }]} 
-                onPress={handleResetPassword} 
+              <Pressable
+                style={({ pressed }) => [styles.resetButton, pressed && { opacity: 0.8 }]}
+                onPress={handleResetPassword}
                 disabled={isResetting}
               >
                 {isResetting ? (
@@ -326,10 +350,9 @@ export default function SysAdminUserFormScreen({ route, navigation }) {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* MODAL PERINGATAN KELUAR */}
       <Modal visible={showExitModal} transparent animationType="fade" onRequestClose={() => setShowExitModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { maxWidth: modalMaxWidth }]}>
             <View style={styles.modalIconContainer}>
               <Ionicons name="alert-circle" size={36} color="#EF4444" />
             </View>
@@ -354,7 +377,7 @@ export default function SysAdminUserFormScreen({ route, navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  
+
   sectionCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
@@ -372,84 +395,84 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
     paddingBottom: 8,
   },
-  
+
   label: { color: COLORS.text, fontSize: 12, fontWeight: "600", marginTop: 10, marginBottom: 4 },
-  
-  input: { 
-    backgroundColor: COLORS.background, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: RADIUS.sm, 
+
+  input: {
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 12,
-    paddingVertical: 10, 
+    paddingVertical: 10,
     color: COLORS.text,
     fontSize: 14,
   },
-  
-  passwordContainer: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    backgroundColor: COLORS.background, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: RADIUS.sm 
+
+  passwordContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
   },
   passwordInput: { flex: 1, paddingHorizontal: 12, paddingVertical: 10, color: COLORS.text, fontSize: 14, borderWidth: 0, backgroundColor: "transparent" },
   eyeIcon: { paddingHorizontal: 14, paddingVertical: 10 },
-  
-  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 8 },
-  chip: { 
-    flex: 1,
+
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
+  chip: {
+    flexGrow: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: COLORS.background, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: RADIUS.sm, 
-    paddingVertical: 10, 
-    paddingHorizontal: 8,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
     minWidth: "30%",
   },
   chipActive: { backgroundColor: "rgba(16, 185, 129, 0.1)", borderColor: "#10B981" },
   chipDisabled: { opacity: 0.5, backgroundColor: COLORS.background },
   chipText: { color: COLORS.textMuted, fontSize: 12, fontWeight: "600" },
   chipTextActive: { color: "#10B981", fontWeight: "750" },
-  
+
   hintBox: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: `${COLORS.primary}10`, padding: 10, borderRadius: RADIUS.sm, marginTop: 12 },
   hintText: { color: COLORS.text, fontSize: 11, fontWeight: "500", flex: 1 },
-  
+
   reauthBox: { marginTop: 12, padding: 12, backgroundColor: "rgba(239, 68, 68, 0.05)", borderRadius: RADIUS.sm, borderWidth: 1, borderColor: "rgba(239, 68, 68, 0.3)" },
   warningTitle: { color: "#EF4444", fontSize: 13, fontWeight: "750", marginBottom: 2 },
 
-  saveButton: { 
-    backgroundColor: COLORS.primary, 
-    borderRadius: RADIUS.md, 
-    paddingVertical: 14, 
+  saveButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    paddingVertical: 14,
     flexDirection: "row",
     justifyContent: "center",
-    alignItems: "center", 
+    alignItems: "center",
     gap: 8,
     marginVertical: SPACING.xs,
-    ...CARD_SHADOW 
+    ...CARD_SHADOW,
   },
   saveButtonText: { color: COLORS.surface, fontWeight: "800", fontSize: 15 },
-  
+
   resetTitle: { color: COLORS.text, fontWeight: "800", fontSize: 15 },
   resetHint: { color: COLORS.textMuted, fontSize: 12, marginBottom: 4 },
-  resetButton: { 
-    backgroundColor: "#F59E0B", 
-    borderRadius: RADIUS.md, 
-    paddingVertical: 12, 
-    alignItems: "center", 
+  resetButton: {
+    backgroundColor: "#F59E0B",
+    borderRadius: RADIUS.md,
+    paddingVertical: 12,
+    alignItems: "center",
     marginTop: 16,
-    ...CARD_SHADOW
+    ...CARD_SHADOW,
   },
   resetButtonText: { color: COLORS.surface, fontWeight: "800", fontSize: 14 },
-  
+
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: SPACING.lg },
-  modalCard: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: 24, width: "100%", maxWidth: 320, alignItems: "center", borderWidth: 1, borderColor: COLORS.border, ...CARD_SHADOW },
+  modalCard: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: 24, width: "100%", alignItems: "center", borderWidth: 1, borderColor: COLORS.border, ...CARD_SHADOW },
   modalIconContainer: { width: 64, height: 64, borderRadius: RADIUS.full, backgroundColor: "rgba(239, 68, 68, 0.1)", justifyContent: "center", alignItems: "center", marginBottom: 16 },
   modalTitle: { color: COLORS.text, fontSize: 18, fontWeight: "800", marginBottom: 8, textAlign: "center" },
   modalText: { color: COLORS.textMuted, fontSize: 13, textAlign: "center", marginBottom: 24, lineHeight: 20 },

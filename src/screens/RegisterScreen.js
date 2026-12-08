@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   Image,
+  useWindowDimensions,
 } from "react-native";
 
 import { COLORS } from "../constants/colors";
@@ -17,6 +18,9 @@ import AppTextInput from "../components/AppTextInput";
 import KeyboardAvoidingScreen from "../components/KeyboardAvoidingScreen";
 
 export default function RegisterScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const contentMaxWidth = Math.min(width - 48, 440);
+
   const { register, setAuthData } = useAuth();
 
   const [name, setName] = useState("");
@@ -97,103 +101,105 @@ export default function RegisterScreen({ navigation }) {
 
   return (
     <KeyboardAvoidingScreen contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Buat Akun</Text>
+      <View style={[styles.innerWrapper, { maxWidth: contentMaxWidth }]}>
+        <Text style={styles.title}>Buat Akun</Text>
 
-      <View style={styles.brandBadge}>
-        <Text style={styles.brandBadgeText}>DECANT TEMCY</Text>
+        <View style={styles.brandBadge}>
+          <Text style={styles.brandBadgeText}>DECANT TEMCY</Text>
+        </View>
+
+        <Text style={styles.label}>Nama Lengkap</Text>
+        <AppTextInput
+          style={styles.input}
+          value={name}
+          onChangeText={setName}
+          placeholder="Nama Lengkap"
+        />
+
+        <Text style={styles.label}>Email</Text>
+        <AppTextInput
+          style={styles.input}
+          value={email}
+          onChangeText={setEmail}
+          placeholder="email@contoh.com"
+          autoCapitalize="none"
+          keyboardType="email-address"
+        />
+
+        <Text style={styles.label}>No. Telepon</Text>
+        <AppTextInput
+          style={styles.input}
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="08xx-xxxx-xxxx"
+          keyboardType="phone-pad"
+        />
+
+        <Text style={styles.label}>Password</Text>
+        <PasswordInput
+          value={password}
+          onChangeText={setPassword}
+          placeholder="••••••••"
+          style={{ marginBottom: 0 }}
+        />
+
+        <Text style={styles.label}>Konfirmasi Password</Text>
+        <PasswordInput
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          placeholder="••••••••"
+          style={{ marginBottom: 0 }}
+        />
+
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+        <Pressable
+          style={styles.button}
+          onPress={handleRegister}
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? (
+            <ActivityIndicator color={COLORS.onPrimary} />
+          ) : (
+            <Text style={styles.buttonText}>Daftar Sekarang</Text>
+          )}
+        </Pressable>
+
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>atau</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        <Pressable
+          style={styles.googleButton}
+          onPress={handleGoogleRegister}
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? (
+            <ActivityIndicator color="#1f1f1f" />
+          ) : (
+            <>
+              <Image
+                source={{
+                  uri: "https://developers.google.com/identity/images/g-logo.png",
+                }}
+                style={styles.googleIcon}
+              />
+              <Text style={styles.googleButtonText}>
+                Lanjutkan dengan Google
+              </Text>
+            </>
+          )}
+        </Pressable>
+
+        <Pressable onPress={() => navigation.navigate("Login")}>
+          <Text style={styles.linkText}>
+            Sudah punya akun?{" "}
+            <Text style={{ color: COLORS.primary }}>Masuk</Text>
+          </Text>
+        </Pressable>
       </View>
-
-      <Text style={styles.label}>Nama Lengkap</Text>
-      <AppTextInput
-        style={styles.input}
-        value={name}
-        onChangeText={setName}
-        placeholder="Nama Lengkap"
-      />
-
-      <Text style={styles.label}>Email</Text>
-      <AppTextInput
-        style={styles.input}
-        value={email}
-        onChangeText={setEmail}
-        placeholder="email@contoh.com"
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-
-      <Text style={styles.label}>No. Telepon</Text>
-      <AppTextInput
-        style={styles.input}
-        value={phone}
-        onChangeText={setPhone}
-        placeholder="08xx-xxxx-xxxx"
-        keyboardType="phone-pad"
-      />
-
-      <Text style={styles.label}>Password</Text>
-      <PasswordInput
-        value={password}
-        onChangeText={setPassword}
-        placeholder="••••••••"
-        style={{ marginBottom: 0 }}
-      />
-
-      <Text style={styles.label}>Konfirmasi Password</Text>
-      <PasswordInput
-        value={confirmPassword}
-        onChangeText={setConfirmPassword}
-        placeholder="••••••••"
-        style={{ marginBottom: 0 }}
-      />
-
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-      <Pressable
-        style={styles.button}
-        onPress={handleRegister}
-        disabled={isSubmitting}
-      >
-        {isSubmitting ? (
-          <ActivityIndicator color={COLORS.onPrimary} />
-        ) : (
-          <Text style={styles.buttonText}>Daftar Sekarang</Text>
-        )}
-      </Pressable>
-
-      <View style={styles.dividerRow}>
-        <View style={styles.dividerLine} />
-        <Text style={styles.dividerText}>atau</Text>
-        <View style={styles.dividerLine} />
-      </View>
-
-      <Pressable
-        style={styles.googleButton}
-        onPress={handleGoogleRegister}
-        disabled={isSubmitting}
-      >
-        {isSubmitting ? (
-          <ActivityIndicator color="#1f1f1f" />
-        ) : (
-          <>
-            <Image
-              source={{
-                uri: "https://developers.google.com/identity/images/g-logo.png",
-              }}
-              style={styles.googleIcon}
-            />
-            <Text style={styles.googleButtonText}>
-              Lanjutkan dengan Google
-            </Text>
-          </>
-        )}
-      </Pressable>
-
-      <Pressable onPress={() => navigation.navigate("Login")}>
-        <Text style={styles.linkText}>
-          Sudah punya akun?{" "}
-          <Text style={{ color: COLORS.primary }}>Masuk</Text>
-        </Text>
-      </Pressable>
     </KeyboardAvoidingScreen>
   );
 }
@@ -204,6 +210,10 @@ const styles = StyleSheet.create({
     padding: 24,
     flexGrow: 1,
     justifyContent: "center",
+    alignItems: "center",
+  },
+  innerWrapper: {
+    width: "100%",
   },
   title: {
     color: COLORS.text,

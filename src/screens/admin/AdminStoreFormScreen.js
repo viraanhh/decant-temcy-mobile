@@ -1,13 +1,28 @@
-// AdminStoreFormScreen.js
 import { useState, useEffect, useRef } from "react";
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Platform, ScrollView, KeyboardAvoidingView, Modal } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  Platform,
+  ScrollView,
+  KeyboardAvoidingView,
+  Modal,
+  useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
-import { SPACING, RADIUS } from "../../constants/theme";
+import { SPACING } from "../../constants/theme";
 import { createAdminStore, updateAdminStore } from "../../services/adminService";
 import AppTextInput from "../../components/AppTextInput";
 
 export default function AdminStoreFormScreen({ route, navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const modalMaxWidth = Math.min(width - 32, 360);
+
   const existing = route?.params?.store;
   const isEdit = !!existing;
 
@@ -22,12 +37,12 @@ export default function AdminStoreFormScreen({ route, navigation }) {
   const [isSaving, setIsSaving] = useState(false);
   const [showExitModal, setShowExitModal] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
-  
+
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-  
+
   const isSavedRef = useRef(false);
 
   useEffect(() => {
@@ -48,7 +63,7 @@ export default function AdminStoreFormScreen({ route, navigation }) {
       navigation.dispatch(pendingAction);
     }
   };
-  
+
   const showError = (message) => {
     setErrorMessage(message);
     setShowErrorModal(true);
@@ -96,11 +111,19 @@ export default function AdminStoreFormScreen({ route, navigation }) {
 
   return (
     <View style={styles.container}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+      >
         <ScrollView
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: SPACING.lg, gap: 10, paddingBottom: 40 }}
+          contentContainerStyle={{
+            padding: SPACING.lg,
+            gap: 10,
+            paddingBottom: Math.max(insets.bottom + 24, 40),
+          }}
         >
           <Text style={styles.label}>Nama Store *</Text>
           <AppTextInput style={styles.input} value={form.name} onChangeText={(v) => setField("name", v)} placeholder="Decant Temcy Semarang" />
@@ -136,10 +159,9 @@ export default function AdminStoreFormScreen({ route, navigation }) {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Exit Modal */}
       <Modal visible={showExitModal} transparent animationType="fade" onRequestClose={() => setShowExitModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { maxWidth: modalMaxWidth }]}>
             <View style={styles.modalIconContainer}>
               <Ionicons name="document-text-outline" size={32} color="#f59e0b" />
             </View>
@@ -159,10 +181,9 @@ export default function AdminStoreFormScreen({ route, navigation }) {
         </View>
       </Modal>
 
-      {/* Error Modal */}
       <Modal visible={showErrorModal} transparent animationType="fade" onRequestClose={() => setShowErrorModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { maxWidth: modalMaxWidth }]}>
             <View style={[styles.modalIconContainer, { backgroundColor: "rgba(239, 68, 68, 0.1)" }]}>
               <Ionicons name="close-circle-outline" size={32} color="#ef4444" />
             </View>
@@ -177,10 +198,9 @@ export default function AdminStoreFormScreen({ route, navigation }) {
         </View>
       </Modal>
 
-      {/* Success Modal */}
       <Modal visible={showSuccessModal} transparent animationType="fade" onRequestClose={handleSuccessClose}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { maxWidth: modalMaxWidth }]}>
             <View style={[styles.modalIconContainer, { backgroundColor: "rgba(61, 186, 108, 0.1)" }]}>
               <Ionicons name="checkmark-circle-outline" size={32} color="#3DBA6C" />
             </View>
@@ -204,9 +224,9 @@ const styles = StyleSheet.create({
   input: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, padding: 12, color: COLORS.text },
   saveButton: { backgroundColor: COLORS.primary, borderRadius: 8, padding: 14, alignItems: "center", marginTop: 20 },
   saveButtonText: { color: COLORS.onPrimary, fontWeight: "600" },
-  
+
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: SPACING.lg },
-  modalCard: { backgroundColor: COLORS.surface, borderRadius: 24, padding: 24, width: "100%", maxWidth: 340, alignItems: "center", shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 8 },
+  modalCard: { backgroundColor: COLORS.surface, borderRadius: 24, padding: 24, width: "100%", alignItems: "center", shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 8 },
   modalIconContainer: { width: 64, height: 64, borderRadius: 32, backgroundColor: "rgba(245, 158, 11, 0.1)", justifyContent: "center", alignItems: "center", marginBottom: 16 },
   modalTitle: { color: COLORS.text, fontSize: 18, fontWeight: "700", marginBottom: 8, textAlign: "center" },
   modalText: { color: COLORS.textMuted, fontSize: 14, textAlign: "center", marginBottom: 24, lineHeight: 22 },

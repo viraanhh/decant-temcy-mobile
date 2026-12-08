@@ -1,18 +1,32 @@
 import { useState, useCallback } from "react";
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+} from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
 import {
-  getSystemConfigs, updateSystemConfigs, testSmtpConnection, testAiConnection,
+  getSystemConfigs,
+  updateSystemConfigs,
+  testSmtpConnection,
+  testAiConnection,
 } from "../../services/adminService";
 import AppTextInput from "../../components/AppTextInput";
 
 const SECTIONS = [
   {
-    title: "Email Service (SMTP)", 
-    icon: "mail-outline", 
+    title: "Email Service (SMTP)",
+    icon: "mail-outline",
     color: "#3B82F6",
     test: "smtp",
     items: [
@@ -23,8 +37,8 @@ const SECTIONS = [
     ],
   },
   {
-    title: "Google OAuth", 
-    icon: "logo-google", 
+    title: "Google OAuth",
+    icon: "logo-google",
     color: "#EF4444",
     items: [
       { key: "GOOGLE_CLIENT_ID", label: "Google Client ID", placeholder: "xxxx.apps.googleusercontent.com" },
@@ -32,8 +46,8 @@ const SECTIONS = [
     ],
   },
   {
-    title: "AI Service (Gemini)", 
-    icon: "hardware-chip-outline", 
+    title: "AI Service (Gemini)",
+    icon: "hardware-chip-outline",
     color: "#8B5CF6",
     test: "ai",
     items: [{ key: "GEMINI_API_KEY", label: "Gemini API Key", secret: true, placeholder: "••••••••" }],
@@ -41,6 +55,8 @@ const SECTIONS = [
 ];
 
 export default function SysAdminConfigScreen() {
+  const insets = useSafeAreaInsets();
+
   const [form, setForm] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -93,16 +109,25 @@ export default function SysAdminConfigScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: COLORS.background }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+    >
       <ScrollView
         style={styles.container}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.lg, paddingBottom: 140 }}
+        contentContainerStyle={{
+          padding: SPACING.lg,
+          gap: SPACING.lg,
+          paddingBottom: Math.max(insets.bottom + 110, 140),
+        }}
       >
         <View style={styles.headerBox}>
           <Text style={styles.title}>Konfigurasi API</Text>
           <Text style={styles.subtitle}>
-            Data kunci rahasia (Secret / Password) disembunyikan sebagai keamanan. 
+            Data kunci rahasia (Secret / Password) disembunyikan sebagai keamanan.
             Biarkan kosong jika Anda tidak ingin mengubahnya.
           </Text>
         </View>
@@ -138,9 +163,9 @@ export default function SysAdminConfigScreen() {
               <View style={styles.testContainer}>
                 <Pressable
                   style={({ pressed }) => [
-                    styles.testButton, 
+                    styles.testButton,
                     pressed && { opacity: 0.8 },
-                    testing === section.test && styles.testButtonActive
+                    testing === section.test && styles.testButtonActive,
                   ]}
                   onPress={() => handleTest(section.test)}
                   disabled={testing !== null}
@@ -167,11 +192,16 @@ export default function SysAdminConfigScreen() {
         </View>
       </ScrollView>
 
-      {/* FLOATING ACTION BAR */}
-      <View style={styles.floatingBar} pointerEvents="box-none">
-        <Pressable 
-          style={({ pressed }) => [styles.saveButton, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]} 
-          onPress={handleSave} 
+      <View
+        style={[
+          styles.floatingBar,
+          { paddingBottom: Math.max(insets.bottom + 12, SPACING.lg) },
+        ]}
+        pointerEvents="box-none"
+      >
+        <Pressable
+          style={({ pressed }) => [styles.saveButton, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]}
+          onPress={handleSave}
           disabled={isSaving}
         >
           {isSaving ? (
@@ -192,89 +222,90 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: COLORS.background, gap: 12 },
   loadingText: { color: COLORS.textMuted, fontSize: 13, fontWeight: "600" },
-  
+
   headerBox: { paddingBottom: 8 },
   title: { color: COLORS.text, fontSize: 24, fontWeight: "800", marginBottom: 6 },
   subtitle: { color: COLORS.textMuted, fontSize: 13, lineHeight: 20 },
-  
-  sectionCard: { 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    ...CARD_SHADOW 
+
+  sectionCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...CARD_SHADOW,
   },
-  sectionHeader: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    gap: 12, 
-    padding: SPACING.md, 
-    borderBottomWidth: 1, 
-    borderBottomColor: COLORS.border 
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  iconBox: { width: 34, height: 34, borderRadius: RADIUS.sm, alignItems: "center", justifyContent: "center" },
-  sectionTitle: { color: COLORS.text, fontWeight: "800", fontSize: 15 },
-  
+  iconBox: { width: 34, height: 34, borderRadius: RADIUS.sm, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  sectionTitle: { color: COLORS.text, fontWeight: "800", fontSize: 15, flex: 1 },
+
   formArea: { padding: SPACING.md, gap: 16 },
   inputGroup: { gap: 6 },
   label: { color: COLORS.text, fontSize: 12, fontWeight: "700" },
-  input: { 
-    backgroundColor: COLORS.background, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: RADIUS.sm, 
+  input: {
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 14,
-    paddingVertical: 12, 
+    paddingVertical: 12,
     color: COLORS.text,
     fontSize: 14,
   },
-  
-  testContainer: { 
-    paddingHorizontal: SPACING.md, 
-    paddingBottom: SPACING.md, 
-    paddingTop: 4 
+
+  testContainer: {
+    paddingHorizontal: SPACING.md,
+    paddingBottom: SPACING.md,
+    paddingTop: 4,
   },
-  testButton: { 
+  testButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
+    borderWidth: 1,
+    borderColor: COLORS.border,
     backgroundColor: COLORS.background,
-    borderRadius: RADIUS.sm, 
-    paddingVertical: 12, 
+    borderRadius: RADIUS.sm,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
   },
   testButtonActive: { backgroundColor: `${COLORS.primary}10`, borderColor: `${COLORS.primary}30` },
   testButtonText: { color: COLORS.primary, fontWeight: "750", fontSize: 13 },
-  
+
   infoBox: { flexDirection: "row", gap: 10, padding: SPACING.md, backgroundColor: "rgba(0,0,0,0.03)", borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border },
   infoText: { color: COLORS.textMuted, fontSize: 12, lineHeight: 18, flex: 1 },
 
-  floatingBar: { 
-    position: "absolute", 
-    left: 0, 
-    right: 0, 
-    bottom: 0, 
-    padding: SPACING.lg,
-    paddingBottom: Platform.OS === 'ios' ? 30 : SPACING.lg,
+  floatingBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
     backgroundColor: COLORS.background,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
-  saveButton: { 
+  saveButton: {
     flexDirection: "row",
     justifyContent: "center",
-    backgroundColor: COLORS.primary, 
-    borderRadius: RADIUS.md, 
-    paddingVertical: 16, 
-    alignItems: "center", 
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    paddingVertical: 16,
+    alignItems: "center",
     gap: 8,
-    elevation: 4, 
-    shadowColor: COLORS.primary, 
-    shadowOffset: { width: 0, height: 4 }, 
-    shadowOpacity: 0.3, 
-    shadowRadius: 8 
+    elevation: 4,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
   },
   saveButtonText: { color: COLORS.surface, fontWeight: "800", fontSize: 15, letterSpacing: 0.5 },
 });

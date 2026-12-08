@@ -1,6 +1,17 @@
 import { useState, useCallback, useMemo } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, Modal, ScrollView } from "react-native";
+import {
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  Modal,
+  ScrollView,
+  useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
@@ -30,6 +41,12 @@ const TONES = {
 };
 
 export default function AdminSalesReportScreen() {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const summaryCardWidth = (width - SPACING.lg * 2 - SPACING.sm) / 2;
+  const modalMaxWidth = Math.min(width - 32, 360);
+
   const [allOrders, setAllOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -124,18 +141,27 @@ export default function AdminSalesReportScreen() {
 
   return (
     <View style={styles.container}>
-      {/* HEADER UTAMA */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Laporan Penjualan</Text>
-          <Text style={styles.subtitle}>Berdasarkan data pesanan berstatus "Selesai"</Text>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={[styles.title, isSmallScreen && { fontSize: 18 }]} numberOfLines={1}>
+            Laporan Penjualan
+          </Text>
+          <Text style={styles.subtitle} numberOfLines={1}>
+            Berdasarkan pesanan "Selesai"
+          </Text>
         </View>
-        <Pressable 
-          style={({ pressed }) => [styles.timeFilterButton, pressed && { opacity: 0.8 }]} 
+        <Pressable
+          style={({ pressed }) => [
+            styles.timeFilterButton,
+            { maxWidth: width * 0.44 },
+            pressed && { opacity: 0.8 },
+          ]}
           onPress={() => setTimeModalVisible(true)}
         >
           <Ionicons name="calendar-outline" size={14} color={COLORS.primary} />
-          <Text style={styles.timeFilterButtonText} numberOfLines={1}>{activeTimeLabel}</Text>
+          <Text style={styles.timeFilterButtonText} numberOfLines={1}>
+            {activeTimeLabel}
+          </Text>
           <Ionicons name="chevron-down" size={12} color={COLORS.textMuted} />
         </Pressable>
       </View>
@@ -153,12 +179,14 @@ export default function AdminSalesReportScreen() {
         <FlatList
           data={filteredOrders}
           keyExtractor={(item) => String(item.order_id)}
-          contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.md, paddingBottom: 90 }}
+          contentContainerStyle={{
+            padding: SPACING.lg,
+            gap: SPACING.md,
+            paddingBottom: Math.max(insets.bottom + 76, 90),
+          }}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
             <View style={{ gap: SPACING.md }}>
-              
-              {/* TOMBOL EKSPOR LAPORAN */}
               <View style={styles.exportRow}>
                 <Pressable
                   style={({ pressed }) => [styles.exportButton, styles.exportExcel, pressed && { opacity: 0.8 }]}
@@ -191,60 +219,71 @@ export default function AdminSalesReportScreen() {
                 </Pressable>
               </View>
 
-              {/* KARTU RINGKASAN STATISTIK KEUANGAN */}
               <View style={styles.summaryGrid}>
-                
-                <View style={styles.summaryCard}>
+                <View style={[styles.summaryCard, { width: summaryCardWidth }]}>
                   <View style={[styles.summaryIconBox, { backgroundColor: "rgba(16, 185, 129, 0.1)" }]}>
                     <Ionicons name="cash-outline" size={20} color="#10B981" />
                   </View>
-                  <Text style={styles.summaryValue}>{formatRupiah(totalRevenue)}</Text>
+                  <Text style={[styles.summaryValue, isSmallScreen && { fontSize: 14 }]} numberOfLines={1}>
+                    {formatRupiah(totalRevenue)}
+                  </Text>
                   <Text style={styles.summaryLabel}>Total Pendapatan</Text>
                 </View>
 
-                <View style={styles.summaryCard}>
+                <View style={[styles.summaryCard, { width: summaryCardWidth }]}>
                   <View style={[styles.summaryIconBox, { backgroundColor: "rgba(245, 158, 11, 0.1)" }]}>
                     <Ionicons name="pricetags-outline" size={20} color="#F59E0B" />
                   </View>
-                  <Text style={styles.summaryValue}>{formatRupiah(totalHPP)}</Text>
+                  <Text style={[styles.summaryValue, isSmallScreen && { fontSize: 14 }]} numberOfLines={1}>
+                    {formatRupiah(totalHPP)}
+                  </Text>
                   <Text style={styles.summaryLabel}>Total HPP Modal</Text>
                 </View>
 
-                <View style={styles.summaryCard}>
+                <View style={[styles.summaryCard, { width: summaryCardWidth }]}>
                   <View style={[styles.summaryIconBox, { backgroundColor: "rgba(59, 130, 246, 0.1)" }]}>
                     <Ionicons name="trending-up-outline" size={20} color="#3B82F6" />
                   </View>
-                  <Text style={[styles.summaryValue, { color: laba >= 0 ? "#3B82F6" : "#EF4444" }]}>{formatRupiah(laba)}</Text>
+                  <Text
+                    style={[
+                      styles.summaryValue,
+                      { color: laba >= 0 ? "#3B82F6" : "#EF4444" },
+                      isSmallScreen && { fontSize: 14 },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {formatRupiah(laba)}
+                  </Text>
                   <Text style={styles.summaryLabel}>Laba Kotor</Text>
                 </View>
 
-                <View style={styles.summaryCard}>
+                <View style={[styles.summaryCard, { width: summaryCardWidth }]}>
                   <View style={[styles.summaryIconBox, { backgroundColor: "rgba(139, 92, 246, 0.1)" }]}>
                     <Ionicons name="pie-chart-outline" size={20} color="#8B5CF6" />
                   </View>
-                  <Text style={styles.summaryValue}>{marginPct}%</Text>
+                  <Text style={[styles.summaryValue, isSmallScreen && { fontSize: 14 }]}>{marginPct}%</Text>
                   <Text style={styles.summaryLabel}>Margin Laba</Text>
                 </View>
 
-                <View style={styles.summaryCard}>
+                <View style={[styles.summaryCard, { width: summaryCardWidth }]}>
                   <View style={[styles.summaryIconBox, { backgroundColor: "rgba(6, 182, 212, 0.1)" }]}>
                     <Ionicons name="receipt-outline" size={20} color="#06B6D4" />
                   </View>
-                  <Text style={styles.summaryValue}>{totalOrders}</Text>
+                  <Text style={[styles.summaryValue, isSmallScreen && { fontSize: 14 }]}>{totalOrders}</Text>
                   <Text style={styles.summaryLabel}>Pesanan Selesai</Text>
                 </View>
 
-                <View style={styles.summaryCard}>
+                <View style={[styles.summaryCard, { width: summaryCardWidth }]}>
                   <View style={[styles.summaryIconBox, { backgroundColor: `${COLORS.primary}15` }]}>
                     <Ionicons name="cube-outline" size={20} color={COLORS.primary} />
                   </View>
-                  <Text style={styles.summaryValue}>{totalUnits}</Text>
+                  <Text style={[styles.summaryValue, isSmallScreen && { fontSize: 14 }]}>{totalUnits}</Text>
                   <Text style={styles.summaryLabel}>Total Unit Terjual</Text>
                 </View>
 
                 <View style={[styles.summaryCard, styles.summaryCardWide]}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                    <View style={[styles.summaryIconBox, { backgroundColor: "rgba(234, 163, 61, 0.1)" }]}>
+                    <View style={[styles.summaryIconBox, { backgroundColor: "rgba(234, 163, 61, 0.1)", marginBottom: 0 }]}>
                       <Ionicons name="calculator-outline" size={20} color="#D97706" />
                     </View>
                     <View style={{ flex: 1 }}>
@@ -253,10 +292,8 @@ export default function AdminSalesReportScreen() {
                     </View>
                   </View>
                 </View>
-
               </View>
 
-              {/* GRAFIK PENDAPATAN HARIAN */}
               {chartData.length > 0 && (
                 <View style={styles.chartContainer}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: SPACING.md }}>
@@ -278,14 +315,13 @@ export default function AdminSalesReportScreen() {
                 </View>
               )}
 
-              {/* PRODUK TERLARIS */}
               {topProducts.length > 0 && (
                 <View style={styles.topProductsContainer}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: SPACING.md }}>
                     <Ionicons name="flame" size={18} color="#F59E0B" />
                     <Text style={styles.chartTitle}>Produk Terlaris & Profitabilitas</Text>
                   </View>
-                  
+
                   {topProducts.map((p, index) => (
                     <View key={p.name} style={styles.topProductItem}>
                       <View style={styles.topProductTop}>
@@ -294,15 +330,23 @@ export default function AdminSalesReportScreen() {
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={styles.topProductName} numberOfLines={1}>{p.name}</Text>
-                          <Text style={styles.topProductBrand}>{p.brand} · <Text style={{ color: COLORS.primary, fontWeight: "750" }}>{p.qty} terjual</Text></Text>
+                          <Text style={styles.topProductBrand} numberOfLines={1}>
+                            {p.brand} · <Text style={{ color: COLORS.primary, fontWeight: "750" }}>{p.qty} terjual</Text>
+                          </Text>
                         </View>
-                        <View style={{ alignItems: "flex-end" }}>
+                        <View style={{ alignItems: "flex-end", flexShrink: 0 }}>
                           <Text style={styles.topRevenue}>{formatRupiah(p.revenue)}</Text>
                           <Text style={styles.topLaba}>Laba: {formatRupiah(p.revenue - p.hpp)}</Text>
                         </View>
                       </View>
                       <View style={styles.topBarTrack}>
-                        <View style={[styles.topBarFill, { width: `${(p.revenue / topMax) * 100}%` }, index >= 3 && { backgroundColor: COLORS.border }]} />
+                        <View
+                          style={[
+                            styles.topBarFill,
+                            { width: `${(p.revenue / topMax) * 100}%` },
+                            index >= 3 && { backgroundColor: COLORS.border },
+                          ]}
+                        />
                       </View>
                     </View>
                   ))}
@@ -327,16 +371,16 @@ export default function AdminSalesReportScreen() {
             return (
               <View style={styles.orderCard}>
                 <View style={styles.orderRow}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1, paddingRight: 8 }}>
                     <Ionicons name="receipt-outline" size={15} color={COLORS.primary} />
-                    <Text style={styles.orderCode}>{item.order_code}</Text>
+                    <Text style={styles.orderCode} numberOfLines={1}>{item.order_code}</Text>
                   </View>
                   <Text style={styles.orderTotal}>{formatRupiah(item.total_price)}</Text>
                 </View>
 
                 <View style={styles.orderDivider} />
 
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <View style={styles.orderBottomRow}>
                   <Text style={styles.orderDate}>
                     {new Date(item.createdAt || item.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
                     {disc > 0 ? ` · Diskon ${formatRupiah(disc)}` : ""}
@@ -352,10 +396,9 @@ export default function AdminSalesReportScreen() {
         />
       )}
 
-      {/* MODAL FILTER WAKTU */}
       <Modal visible={isTimeModalVisible} animationType="fade" transparent>
         <Pressable style={styles.modalOverlay} onPress={() => setTimeModalVisible(false)}>
-          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+          <Pressable style={[styles.modalContent, { maxWidth: modalMaxWidth }]} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Filter Waktu Laporan</Text>
               <Pressable onPress={() => setTimeModalVisible(false)} hitSlop={10}>
@@ -406,10 +449,9 @@ export default function AdminSalesReportScreen() {
         </Pressable>
       </Modal>
 
-      {/* DIALOG / MODAL PESAN */}
       <Modal visible={dialog.visible} transparent animationType="fade" onRequestClose={() => setDialog((d) => ({ ...d, visible: false }))}>
         <View style={styles.dialogOverlay}>
-          <View style={styles.dialogCard}>
+          <View style={[styles.dialogCard, { maxWidth: modalMaxWidth }]}>
             <View style={[styles.dialogIcon, { backgroundColor: `${tone.color}15` }]}>
               <Ionicons name={tone.icon} size={32} color={tone.color} />
             </View>
@@ -427,60 +469,59 @@ export default function AdminSalesReportScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  
-  header: { 
-    flexDirection: "row", 
-    justifyContent: "space-between", 
-    alignItems: "center", 
-    paddingHorizontal: SPACING.lg, 
+
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
-    paddingBottom: SPACING.sm 
+    paddingBottom: SPACING.sm,
   },
   title: { color: COLORS.text, fontSize: 22, fontWeight: "800" },
   subtitle: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
-  
-  timeFilterButton: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    gap: 6, 
-    backgroundColor: COLORS.surface, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: RADIUS.full, 
-    paddingVertical: 8, 
-    paddingHorizontal: 12, 
-    maxWidth: 170,
-    ...CARD_SHADOW
+
+  timeFilterButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.full,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    flexShrink: 0,
+    ...CARD_SHADOW,
   },
-  timeFilterButtonText: { color: COLORS.text, fontSize: 11, fontWeight: "700" },
-  
+  timeFilterButtonText: { color: COLORS.text, fontSize: 11, fontWeight: "700", flexShrink: 1 },
+
   centerBox: { flex: 1, alignItems: "center", justifyContent: "center" },
   errorText: { color: "#EF4444", fontSize: 13, fontWeight: "600", textAlign: "center", marginTop: SPACING.sm },
 
   emptyContainer: { alignItems: "center", justifyContent: "center", paddingVertical: 40, paddingHorizontal: 20 },
-  emptyIconBox: { 
-    width: 80, 
-    height: 80, 
-    borderRadius: RADIUS.full, 
-    backgroundColor: COLORS.surface, 
-    alignItems: "center", 
-    justifyContent: "center", 
+  emptyIconBox: {
+    width: 80,
+    height: 80,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.surface,
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: COLORS.border 
+    borderColor: COLORS.border,
   },
   emptyTitle: { color: COLORS.text, fontSize: 16, fontWeight: "700", marginBottom: 4 },
   emptyText: { color: COLORS.textMuted, fontSize: 12, textAlign: "center", lineHeight: 18 },
 
   summaryGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: SPACING.sm },
-  summaryCard: { 
-    width: "48%", 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    padding: SPACING.md, 
-    ...CARD_SHADOW 
+  summaryCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    ...CARD_SHADOW,
   },
   summaryCardWide: { width: "100%" },
   summaryIconBox: {
@@ -495,29 +536,29 @@ const styles = StyleSheet.create({
   summaryLabel: { color: COLORS.textMuted, fontSize: 11, marginTop: 4, fontWeight: "500" },
 
   exportRow: { flexDirection: "row", gap: SPACING.sm },
-  exportButton: { 
-    flex: 1, 
-    flexDirection: "row", 
-    alignItems: "center", 
-    justifyContent: "center", 
-    gap: 8, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
+  exportButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
     paddingVertical: 12,
     backgroundColor: COLORS.surface,
-    ...CARD_SHADOW
+    ...CARD_SHADOW,
   },
   exportExcel: { borderColor: "rgba(16, 185, 129, 0.3)" },
   exportPdf: { borderColor: "rgba(239, 68, 68, 0.3)" },
   exportText: { fontSize: 13, fontWeight: "750" },
 
-  chartContainer: { 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    padding: SPACING.md, 
-    ...CARD_SHADOW 
+  chartContainer: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    ...CARD_SHADOW,
   },
   chartTitle: { color: COLORS.text, fontSize: 15, fontWeight: "800" },
   chartScroll: { flexDirection: "row", alignItems: "flex-end", height: 170, gap: 16, paddingBottom: 24, paddingTop: 10 },
@@ -526,17 +567,17 @@ const styles = StyleSheet.create({
   barFill: { width: 28, backgroundColor: COLORS.primary, borderTopLeftRadius: 6, borderTopRightRadius: 6, minHeight: 4 },
   barLabel: { position: "absolute", bottom: -4, fontSize: 10, color: COLORS.text, fontWeight: "700" },
 
-  topProductsContainer: { 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    padding: SPACING.md, 
-    ...CARD_SHADOW 
+  topProductsContainer: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    ...CARD_SHADOW,
   },
   topProductItem: { marginBottom: 14 },
   topProductTop: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 6 },
-  rankBadge: { width: 24, height: 24, borderRadius: RADIUS.xs, backgroundColor: COLORS.background, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: COLORS.border },
+  rankBadge: { width: 24, height: 24, borderRadius: RADIUS.xs, backgroundColor: COLORS.background, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: COLORS.border, flexShrink: 0 },
   rankBadgeTop: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   rankText: { color: COLORS.textMuted, fontSize: 11, fontWeight: "800" },
   topProductName: { color: COLORS.text, fontSize: 13, fontWeight: "750" },
@@ -547,25 +588,26 @@ const styles = StyleSheet.create({
   topBarFill: { height: "100%", backgroundColor: COLORS.primary, borderRadius: 2 },
 
   sectionTitle: { color: COLORS.text, fontSize: 15, fontWeight: "800", marginTop: SPACING.sm, marginBottom: 2, letterSpacing: 0.5 },
-  
-  orderCard: { 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    padding: SPACING.md, 
-    ...CARD_SHADOW 
+
+  orderCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    ...CARD_SHADOW,
   },
   orderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  orderCode: { color: COLORS.text, fontWeight: "750", fontSize: 13 },
-  orderTotal: { color: COLORS.primary, fontWeight: "800", fontSize: 14 },
+  orderCode: { color: COLORS.text, fontWeight: "750", fontSize: 13, flex: 1 },
+  orderTotal: { color: COLORS.primary, fontWeight: "800", fontSize: 14, flexShrink: 0 },
   orderDivider: { height: 1, backgroundColor: COLORS.border, marginVertical: 8 },
+  orderBottomRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 6 },
   orderDate: { color: COLORS.textMuted, fontSize: 11, fontWeight: "500" },
   itemCountBadge: { flexDirection: "row", alignItems: "center", gap: 4 },
   orderItems: { color: COLORS.textMuted, fontSize: 11, fontWeight: "600" },
 
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", padding: SPACING.lg },
-  modalContent: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.lg, borderWidth: 1, borderColor: COLORS.border, ...CARD_SHADOW },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: SPACING.lg },
+  modalContent: { width: "100%", backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.lg, borderWidth: 1, borderColor: COLORS.border, ...CARD_SHADOW },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: SPACING.md },
   modalTitle: { color: COLORS.text, fontSize: 16, fontWeight: "800" },
   modalLabel: { color: COLORS.textMuted, fontSize: 11, fontWeight: "600", marginBottom: 4 },
@@ -578,7 +620,7 @@ const styles = StyleSheet.create({
   applyButtonText: { color: COLORS.surface, fontWeight: "800", fontSize: 14 },
 
   dialogOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: SPACING.lg },
-  dialogCard: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.xl, width: "100%", maxWidth: 340, alignItems: "center", borderWidth: 1, borderColor: COLORS.border, ...CARD_SHADOW },
+  dialogCard: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.xl, width: "100%", alignItems: "center", borderWidth: 1, borderColor: COLORS.border, ...CARD_SHADOW },
   dialogIcon: { width: 64, height: 64, borderRadius: RADIUS.full, justifyContent: "center", alignItems: "center", marginBottom: SPACING.md },
   dialogTitle: { color: COLORS.text, fontSize: 18, fontWeight: "800", marginBottom: 8, textAlign: "center" },
   dialogText: { color: COLORS.textMuted, fontSize: 13, textAlign: "center", marginBottom: SPACING.xl, lineHeight: 20 },

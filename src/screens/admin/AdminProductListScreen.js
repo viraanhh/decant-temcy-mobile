@@ -11,6 +11,9 @@ import {
   Modal,
   Keyboard,
   RefreshControl,
+  useWindowDimensions,
+  Platform,
+  StatusBar,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -30,17 +33,26 @@ function formatRupiah(amount) {
 }
 
 export default function AdminProductListScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const modalMaxWidth = Math.min(width - 32, 360);
+
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // State untuk Custom Modal Konfirmasi Hapus
   const [productToDelete, setProductToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
-  const insets = useSafeAreaInsets();
+  const safeTopPadding =
+    insets.top > 0
+      ? insets.top
+      : Platform.OS === "android"
+      ? StatusBar.currentHeight || 24
+      : 44;
 
   useFocusEffect(
     useCallback(() => {
@@ -108,11 +120,12 @@ export default function AdminProductListScreen({ navigation }) {
   );
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* HEADER UTAMA */}
+    <View style={[styles.container, { paddingTop: safeTopPadding }]}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Kelola Produk</Text>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={[styles.title, isSmallScreen && { fontSize: 19 }]} numberOfLines={1}>
+            Kelola Produk
+          </Text>
           <Text style={styles.subtitle}>
             {products.length} produk terdaftar di katalog
           </Text>
@@ -124,14 +137,13 @@ export default function AdminProductListScreen({ navigation }) {
           ]}
           onPress={() => navigation.navigate("AdminProductForm")}
         >
-          <Ionicons name="add" size={22} color={COLORS.onPrimary} />
+          <Ionicons name="add" size={20} color={COLORS.onPrimary} />
           <Text style={styles.addButtonText} suppressHighlighting={true}>
             Tambah
           </Text>
         </Pressable>
       </View>
 
-      {/* SEARCH BOX */}
       <View style={styles.searchBox}>
         <Ionicons name="search" size={18} color={COLORS.textMuted} />
         <AppTextInput
@@ -152,7 +164,6 @@ export default function AdminProductListScreen({ navigation }) {
         )}
       </View>
 
-      {/* KONTEN UTAMA */}
       {isLoading ? (
         <View style={styles.centerBox}>
           <ActivityIndicator color={COLORS.primary} size="large" />
@@ -192,7 +203,7 @@ export default function AdminProductListScreen({ navigation }) {
           contentContainerStyle={{
             padding: SPACING.lg,
             gap: SPACING.md,
-            paddingBottom: 90,
+            paddingBottom: Math.max(insets.bottom + 76, 90),
           }}
           refreshControl={
             <RefreshControl
@@ -224,7 +235,7 @@ export default function AdminProductListScreen({ navigation }) {
                 </View>
 
                 <View style={{ flex: 1, justifyContent: "center" }}>
-                  <Text style={styles.cardBrand}>
+                  <Text style={styles.cardBrand} numberOfLines={1}>
                     {item.brand?.toUpperCase()}
                   </Text>
                   <Text style={styles.cardName} numberOfLines={1}>
@@ -266,7 +277,6 @@ export default function AdminProductListScreen({ navigation }) {
         />
       )}
 
-      {/* CUSTOM MODAL KONFIRMASI HAPUS PRODUK */}
       <Modal
         visible={!!productToDelete}
         transparent
@@ -274,7 +284,7 @@ export default function AdminProductListScreen({ navigation }) {
         onRequestClose={closeDeleteModal}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { maxWidth: modalMaxWidth }]}>
             <View style={styles.modalIcon}>
               <Ionicons name="trash-outline" size={32} color="#EF4444" />
             </View>
@@ -351,6 +361,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     gap: 4,
+    flexShrink: 0,
     ...CARD_SHADOW,
   },
   addButtonText: { color: COLORS.onPrimary, fontWeight: "700", fontSize: 13 },
@@ -428,6 +439,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.background,
+    flexShrink: 0,
   },
   cardImage: { width: 60, height: 60 },
   cardBrand: {
@@ -445,8 +457,10 @@ const styles = StyleSheet.create({
 
   cardDetailRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 6,
     marginTop: 8,
   },
   badgeStock: {
@@ -468,9 +482,9 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(239, 68, 68, 0.08)",
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
 
-  // STYLING CUSTOM MODAL KONFIRMASI
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.6)",
@@ -483,7 +497,6 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     padding: 24,
     width: "100%",
-    maxWidth: 340,
     alignItems: "center",
     borderWidth: 1,
     borderColor: COLORS.border,

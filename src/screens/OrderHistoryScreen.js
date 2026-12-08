@@ -1,6 +1,18 @@
 import { useState, useCallback } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import { View, Text, FlatList, ScrollView, Pressable, StyleSheet, ActivityIndicator, RefreshControl, Modal } from "react-native";
+import {
+  View,
+  Text,
+  FlatList,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  RefreshControl,
+  Modal,
+  useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../constants/colors";
 import { getMyOrders, ORDER_STATUS_LABEL } from "../services/orderService";
@@ -19,7 +31,6 @@ const formatDateInput = (text) => {
   return formatted;
 };
 
-// Fungsi helper penampil status dinamis (mendukung label "Siap Diambil" untuk pickup)
 function getHistoryOrderStatusLabel(order) {
   if (order.deliveryMethod === "pickup" && order.status === "shipped") {
     return { text: "Siap Diambil", color: "primary" };
@@ -47,20 +58,24 @@ const TIME_FILTERS = [
 
 const TAB_COLORS = {
   "": COLORS.primary,
-  "pending": "#E8A33D", 
-  "paid": "#4A90D9",  
+  "pending": "#E8A33D",
+  "paid": "#4A90D9",
   "processing": "#4A90D9",
   "shipped": "#9333EA",
-  "delivered": "#3DBA6C", 
+  "delivered": "#3DBA6C",
   "cancelled": COLORS.textFaint,
 };
 
 export default function OrderHistoryScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const contentMaxWidth = Math.min(width - 32, 620);
+
   const [orders, setOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
-  
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const [timeFilter, setTimeFilter] = useState("all");
@@ -85,7 +100,7 @@ export default function OrderHistoryScreen({ navigation }) {
       const data = await getMyOrders();
       setOrders(data);
       setError("");
-    } catch (err) {
+    } catch {
       setError("Gagal memuat riwayat pesanan");
     } finally {
       setIsRefreshing(false);
@@ -124,9 +139,9 @@ export default function OrderHistoryScreen({ navigation }) {
 
   const FilterRow = (
     <View style={styles.filterWrapper}>
-      <ScrollView 
-        horizontal 
-        showsHorizontalScrollIndicator={false} 
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterScrollContainer}
       >
         {FILTER_OPTIONS.map((item) => {
@@ -137,15 +152,17 @@ export default function OrderHistoryScreen({ navigation }) {
             <Pressable
               key={item.value}
               style={[
-                styles.filterChip, 
-                isActive && { borderColor: activeColor, backgroundColor: `${activeColor}15` }
+                styles.filterChip,
+                isActive && { borderColor: activeColor, backgroundColor: `${activeColor}15` },
               ]}
               onPress={() => setFilterStatus(item.value)}
             >
-              <Text style={[
-                styles.filterChipText, 
-                isActive && { color: activeColor, fontWeight: "700" }
-              ]}>
+              <Text
+                style={[
+                  styles.filterChipText,
+                  isActive && { color: activeColor, fontWeight: "700" },
+                ]}
+              >
                 {item.label}
               </Text>
             </Pressable>
@@ -190,14 +207,19 @@ export default function OrderHistoryScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <View style={styles.headerContainer}>
-        <Text style={styles.header}>Riwayat Pesanan</Text>
-        <Pressable style={styles.timeFilterButton} onPress={() => setTimeModalVisible(true)}>
+        <Text style={[styles.header, isSmallScreen && { fontSize: 18 }]} numberOfLines={1}>
+          Riwayat Pesanan
+        </Text>
+        <Pressable
+          style={[styles.timeFilterButton, { maxWidth: Math.min(width * 0.44, 170) }]}
+          onPress={() => setTimeModalVisible(true)}
+        >
           <Ionicons name="calendar-outline" size={16} color={COLORS.text} />
           <Text style={styles.timeFilterButtonText} numberOfLines={1}>{activeTimeLabel}</Text>
           <Ionicons name="chevron-down" size={14} color={COLORS.textMuted} />
         </Pressable>
       </View>
-      
+
       {FilterRow}
 
       {displayedOrders.length === 0 ? (
@@ -212,21 +234,29 @@ export default function OrderHistoryScreen({ navigation }) {
         <FlatList
           data={displayedOrders}
           keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={styles.listContainer}
+          contentContainerStyle={[
+            styles.listContainer,
+            { paddingBottom: Math.max(insets.bottom + 24, 40) },
+          ]}
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
           renderItem={({ item }) => {
             const status = getHistoryOrderStatusLabel(item);
             const statusColor = COLORS[status.color] || COLORS.textMuted;
             const dateStr = item.createdAt || item.created_at;
-            const formattedDate = dateStr ? new Date(dateStr).toLocaleDateString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' }) : "";
+            const formattedDate = dateStr
+              ? new Date(dateStr).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })
+              : "";
 
             return (
-              <Pressable style={styles.orderCard} onPress={() => navigation.navigate("OrderDetail", { orderId: item.id })}>
+              <Pressable
+                style={[styles.orderCard, { maxWidth: contentMaxWidth }]}
+                onPress={() => navigation.navigate("OrderDetail", { orderId: item.id })}
+              >
                 <View style={styles.orderHeader}>
                   <View style={styles.headerLeft}>
                     <Ionicons name="receipt-outline" size={18} color={COLORS.textMuted} />
-                    <View>
-                      <Text style={styles.orderNumber}>{item.orderNumber}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.orderNumber} numberOfLines={1}>{item.orderNumber}</Text>
                       {!!formattedDate && <Text style={styles.orderDate}>{formattedDate}</Text>}
                     </View>
                   </View>
@@ -234,7 +264,7 @@ export default function OrderHistoryScreen({ navigation }) {
                     <Text style={[styles.statusText, { color: statusColor }]}>{status.text}</Text>
                   </View>
                 </View>
-                
+
                 <View style={styles.divider} />
 
                 <View style={styles.orderBody}>
@@ -259,12 +289,11 @@ export default function OrderHistoryScreen({ navigation }) {
         />
       )}
 
-      {/* MODAL FILTER WAKTU */}
       <Modal visible={isTimeModalVisible} animationType="fade" transparent>
         <Pressable style={styles.modalOverlay} onPress={() => setTimeModalVisible(false)}>
           <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.modalTitle}>Filter Berdasarkan Waktu</Text>
-            
+
             {TIME_FILTERS.map((opt) => (
               <Pressable key={opt.value} style={styles.timeOptionRow} onPress={() => setTimeFilter(opt.value)}>
                 <Text style={[styles.timeOptionText, timeFilter === opt.value && styles.timeOptionTextActive]}>
@@ -282,22 +311,22 @@ export default function OrderHistoryScreen({ navigation }) {
               <View style={styles.customDateContainer}>
                 <View style={styles.dateInputWrapper}>
                   <Text style={styles.modalLabel}>Dari Tanggal</Text>
-                  <AppTextInput 
-                    style={styles.dateInput} 
-                    value={customStart} 
-                    onChangeText={(text) => setCustomStart(formatDateInput(text))} 
-                    placeholder="DD/MM/YYYY" 
+                  <AppTextInput
+                    style={styles.dateInput}
+                    value={customStart}
+                    onChangeText={(text) => setCustomStart(formatDateInput(text))}
+                    placeholder="DD/MM/YYYY"
                     keyboardType="number-pad"
                     maxLength={10}
                   />
                 </View>
                 <View style={styles.dateInputWrapper}>
                   <Text style={styles.modalLabel}>Sampai Tanggal</Text>
-                  <AppTextInput 
-                    style={styles.dateInput} 
-                    value={customEnd} 
-                    onChangeText={(text) => setCustomEnd(formatDateInput(text))} 
-                    placeholder="DD/MM/YYYY" 
+                  <AppTextInput
+                    style={styles.dateInput}
+                    value={customEnd}
+                    onChangeText={(text) => setCustomEnd(formatDateInput(text))}
+                    placeholder="DD/MM/YYYY"
                     keyboardType="number-pad"
                     maxLength={10}
                   />
@@ -318,81 +347,100 @@ export default function OrderHistoryScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   centerContainer: { flex: 1, backgroundColor: COLORS.background, alignItems: "center", justifyContent: "center", padding: 20 },
-  
+
   loadingText: { color: COLORS.primary, fontSize: 16, marginTop: 12, fontWeight: "600" },
   errorText: { color: COLORS.textMuted, fontSize: 16, marginTop: 12, textAlign: "center" },
-  
+
   emptyTitle: { color: COLORS.text, fontSize: 18, fontWeight: "700", marginTop: 16 },
   emptySubtitle: { color: COLORS.textMuted, fontSize: 14, marginTop: 8, textAlign: "center", paddingHorizontal: 20 },
-  
-  headerContainer: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16, paddingBottom: 10 },
-  header: { color: COLORS.text, fontSize: 20, fontWeight: "700" },
-  
-  timeFilterButton: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12, maxWidth: 160 },
-  timeFilterButtonText: { color: COLORS.text, fontSize: 12, fontWeight: "600" },
-  
-  filterWrapper: { marginBottom: 10 },
-  filterScrollContainer: { 
-    paddingHorizontal: 16, 
-    paddingVertical: 8, 
-    gap: 10, 
-    alignItems: "center" 
+
+  headerContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 16,
+    paddingBottom: 10,
+    gap: 8,
   },
-  filterChip: { 
-    alignItems: "center", 
+  header: { color: COLORS.text, fontSize: 20, fontWeight: "700", flexShrink: 1 },
+
+  timeFilterButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    flexShrink: 0,
+  },
+  timeFilterButtonText: { color: COLORS.text, fontSize: 12, fontWeight: "600", flexShrink: 1 },
+
+  filterWrapper: { marginBottom: 10 },
+  filterScrollContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 10,
+    alignItems: "center",
+  },
+  filterChip: {
+    alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.surface, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: 20, 
-    paddingVertical: 8, 
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 20,
+    paddingVertical: 8,
     paddingHorizontal: 16,
   },
-  filterChipText: { 
-    color: COLORS.textMuted, 
-    fontSize: 13, 
+  filterChipText: {
+    color: COLORS.textMuted,
+    fontSize: 13,
     fontWeight: "500",
   },
-  
-  listContainer: { padding: 16, gap: 16, paddingBottom: 40 },
-  orderCard: { 
-    backgroundColor: COLORS.surface, 
-    borderRadius: 12, 
-    padding: 16, 
-    borderWidth: 1, 
+
+  listContainer: { padding: 16, gap: 16, alignItems: "center" },
+  orderCard: {
+    width: "100%",
+    backgroundColor: COLORS.surface,
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
     borderColor: COLORS.border,
   },
-  orderHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
+  orderHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
   headerLeft: { flexDirection: "row", gap: 8, alignItems: "center", flex: 1 },
   orderNumber: { color: COLORS.text, fontWeight: "700", fontSize: 14 },
   orderDate: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
-  statusBadge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
+  statusBadge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, flexShrink: 0 },
   statusText: { fontSize: 11, fontWeight: "700" },
-  
+
   divider: { height: 1, backgroundColor: COLORS.border, marginVertical: 12 },
-  
+
   orderBody: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   itemInfo: { flex: 1 },
   orderItemsTitle: { color: COLORS.text, fontSize: 14, fontWeight: "600", lineHeight: 20 },
   orderItemsCount: { color: COLORS.textMuted, fontSize: 13, marginTop: 4 },
-  
+
   orderFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: COLORS.border },
   footerLabel: { color: COLORS.text, fontSize: 14, fontWeight: "500" },
   orderTotal: { color: COLORS.primary, fontSize: 16, fontWeight: "700" },
-  
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", padding: SPACING.xl },
-  modalContent: { backgroundColor: COLORS.background, borderRadius: RADIUS.lg, padding: SPACING.lg, ...CARD_SHADOW, borderWidth: 1, borderColor: COLORS.border },
+
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: SPACING.xl },
+  modalContent: { width: "100%", maxWidth: 400, backgroundColor: COLORS.background, borderRadius: RADIUS.lg, padding: SPACING.lg, ...CARD_SHADOW, borderWidth: 1, borderColor: COLORS.border },
   modalTitle: { color: COLORS.text, fontSize: 18, fontWeight: "700", marginBottom: SPACING.md, textAlign: "center" },
-  
+
   timeOptionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   timeOptionText: { color: COLORS.text, fontSize: 15 },
   timeOptionTextActive: { color: COLORS.primary, fontWeight: "700" },
-  
+
   customDateContainer: { marginTop: SPACING.md, gap: 12 },
   dateInputWrapper: { gap: 6 },
   modalLabel: { color: COLORS.textMuted, fontSize: 13, fontWeight: "500" },
   dateInput: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, padding: 12, color: COLORS.text, fontSize: 15 },
-  
+
   applyButton: { backgroundColor: COLORS.primary, borderRadius: RADIUS.md, padding: 14, alignItems: "center", marginTop: SPACING.lg },
   applyButtonText: { color: COLORS.onPrimary, fontWeight: "700", fontSize: 15 },
 });

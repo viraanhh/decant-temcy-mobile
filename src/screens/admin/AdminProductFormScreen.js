@@ -1,6 +1,19 @@
 import { useState, useEffect, useRef } from "react";
-import { View, Text, Pressable, Image, StyleSheet, ActivityIndicator, Platform, ScrollView, KeyboardAvoidingView, Alert } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  Image,
+  StyleSheet,
+  ActivityIndicator,
+  Platform,
+  ScrollView,
+  KeyboardAvoidingView,
+  Alert,
+  useWindowDimensions,
+} from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
@@ -10,6 +23,13 @@ import AppTextInput from "../../components/AppTextInput";
 
 const GENDER_OPTIONS = ["Male", "Female", "Unisex"];
 const CONCENTRATION_OPTIONS = ["EDP", "EDT", "Extrait"];
+const PRICE_SIZES = [
+  { key: "price_1ml", label: "1 ml" },
+  { key: "price_2ml", label: "2 ml" },
+  { key: "price_3ml", label: "3 ml" },
+  { key: "price_5ml", label: "5 ml" },
+  { key: "price_10ml", label: "10 ml" },
+];
 
 function formatNumberWithDots(value) {
   if (!value) return "";
@@ -31,6 +51,10 @@ function Chip({ label, active, onPress }) {
 }
 
 export default function AdminProductFormScreen({ route, navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const priceColumnWidth = (width - SPACING.lg * 2 - SPACING.md * 2 - 10) / 2;
+
   const existing = route?.params?.product;
   const isEdit = !!existing;
 
@@ -63,7 +87,7 @@ export default function AdminProductFormScreen({ route, navigation }) {
   const isSavedRef = useRef(false);
 
   useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (e) => {
+    const unsubscribe = navigation.addListener("beforeRemove", (e) => {
       const hasUnsavedChanges = JSON.stringify(form) !== JSON.stringify(initialForm) || imageUri !== null;
 
       if (!hasUnsavedChanges || isSavedRef.current) {
@@ -73,13 +97,13 @@ export default function AdminProductFormScreen({ route, navigation }) {
       e.preventDefault();
 
       Alert.alert(
-        'Perubahan Belum Disimpan',
-        'Anda memiliki perubahan yang belum disimpan. Yakin ingin kembali dan membuang perubahan?',
+        "Perubahan Belum Disimpan",
+        "Anda memiliki perubahan yang belum disimpan. Yakin ingin kembali dan membuang perubahan?",
         [
-          { text: 'Batal', style: 'cancel', onPress: () => {} },
+          { text: "Batal", style: "cancel", onPress: () => {} },
           {
-            text: 'Tetap Kembali',
-            style: 'destructive',
+            text: "Tetap Kembali",
+            style: "destructive",
             onPress: () => navigation.dispatch(e.data.action),
           },
         ]
@@ -100,8 +124,7 @@ export default function AdminProductFormScreen({ route, navigation }) {
 
   const handleSave = async () => {
     setError("");
-    
-    // VALIDASI: Pastikan brand, nama produk, dan semua harga (1ml sampai 10ml) diisi
+
     if (!form.brand || !form.product_name || !form.price_1ml || !form.price_2ml || !form.price_3ml || !form.price_5ml || !form.price_10ml) {
       setError("Brand, nama produk, dan seluruh harga ukuran (1ml - 10ml) wajib diisi!");
       return;
@@ -140,14 +163,18 @@ export default function AdminProductFormScreen({ route, navigation }) {
     <View style={styles.container}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
       >
         <ScrollView
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.md, paddingBottom: 60 }}
+          contentContainerStyle={{
+            padding: SPACING.lg,
+            gap: SPACING.md,
+            paddingBottom: Math.max(insets.bottom + 36, 60),
+          }}
         >
-          {/* KARTU FOTO PRODUK */}
           <View style={styles.card}>
             <Text style={styles.cardSectionTitle}>Foto Produk</Text>
             <View style={styles.imagePickerWrapper}>
@@ -168,10 +195,9 @@ export default function AdminProductFormScreen({ route, navigation }) {
             </View>
           </View>
 
-          {/* KARTU INFORMASI UTAMA */}
           <View style={styles.card}>
             <Text style={styles.cardSectionTitle}>Informasi Utama</Text>
-            
+
             <Text style={styles.label}>Merek / Brand Parfum <Text style={{ color: "#EF4444" }}>*</Text></Text>
             <AppTextInput style={styles.input} value={form.brand} onChangeText={(v) => setField("brand", v)} placeholder="Contoh: HMNS, Afnan" placeholderTextColor={COLORS.textMuted} />
 
@@ -196,7 +222,6 @@ export default function AdminProductFormScreen({ route, navigation }) {
             </View>
           </View>
 
-          {/* KARTU AROMA & NOTES */}
           <View style={styles.card}>
             <Text style={styles.cardSectionTitle}>Komposisi & Aroma</Text>
 
@@ -213,69 +238,62 @@ export default function AdminProductFormScreen({ route, navigation }) {
             <AppTextInput style={styles.input} value={form.base_notes} onChangeText={(v) => setField("base_notes", v)} placeholder="Contoh: Musk, Sandalwood" placeholderTextColor={COLORS.textMuted} />
           </View>
 
-          {/* KARTU DESKRIPSI & ULASAN */}
           <View style={styles.card}>
             <Text style={styles.cardSectionTitle}>Deskripsi</Text>
 
             <Text style={styles.label}>Deskripsi Produk</Text>
-            <AppTextInput 
-              style={[styles.input, styles.textAreaLong]} 
-              value={form.description} 
-              onChangeText={(v) => setField("description", v)} 
-              placeholder="Ceritakan karakter, latar belakang, & kesan mendalam dari parfum ini..." 
-              placeholderTextColor={COLORS.textMuted} 
-              multiline 
-              textAlignVertical="top" 
+            <AppTextInput
+              style={[styles.input, styles.textAreaLong]}
+              value={form.description}
+              onChangeText={(v) => setField("description", v)}
+              placeholder="Ceritakan karakter, latar belakang, & kesan mendalam dari parfum ini..."
+              placeholderTextColor={COLORS.textMuted}
+              multiline
+              textAlignVertical="top"
             />
 
             <Text style={styles.label}>Kelebihan / Keunggulan (Opsional)</Text>
-            <AppTextInput 
-              style={[styles.input, styles.textAreaLong]} 
-              value={form.pros} 
-              onChangeText={(v) => setField("pros", v)} 
-              placeholder="Contoh: Aroma sangat awet seharian, proyeksi kuat, cocok untuk cuaca panas..." 
-              placeholderTextColor={COLORS.textMuted} 
-              multiline 
-              textAlignVertical="top" 
+            <AppTextInput
+              style={[styles.input, styles.textAreaLong]}
+              value={form.pros}
+              onChangeText={(v) => setField("pros", v)}
+              placeholder="Contoh: Aroma sangat awet seharian, proyeksi kuat, cocok untuk cuaca panas..."
+              placeholderTextColor={COLORS.textMuted}
+              multiline
+              textAlignVertical="top"
             />
 
             <Text style={styles.label}>Kekurangan (Opsional)</Text>
-            <AppTextInput 
-              style={[styles.input, styles.textAreaLong]} 
-              value={form.cons} 
-              onChangeText={(v) => setField("cons", v)} 
-              placeholder="Contoh: Semprotan pertama sedikit tajam, butuh waktu 10 menit untuk dry down yang sempurna..." 
-              placeholderTextColor={COLORS.textMuted} 
-              multiline 
-              textAlignVertical="top" 
+            <AppTextInput
+              style={[styles.input, styles.textAreaLong]}
+              value={form.cons}
+              onChangeText={(v) => setField("cons", v)}
+              placeholder="Contoh: Semprotan pertama sedikit tajam, butuh waktu 10 menit untuk dry down yang sempurna..."
+              placeholderTextColor={COLORS.textMuted}
+              multiline
+              textAlignVertical="top"
             />
           </View>
 
-          {/* KARTU HARGA & STOK */}
           <View style={styles.card}>
             <Text style={styles.cardSectionTitle}>Pengaturan Harga & Stok</Text>
 
             <View style={styles.priceGrid}>
-              <View style={styles.priceColumn}>
-                <Text style={styles.priceLabel}>1 ml <Text style={{ color: "#EF4444" }}>*</Text></Text>
-                <AppTextInput style={styles.input} value={form.price_1ml} onChangeText={(v) => setField("price_1ml", formatNumberWithDots(v))} placeholder="0" placeholderTextColor={COLORS.textMuted} keyboardType="number-pad" />
-              </View>
-              <View style={styles.priceColumn}>
-                <Text style={styles.priceLabel}>2 ml <Text style={{ color: "#EF4444" }}>*</Text></Text>
-                <AppTextInput style={styles.input} value={form.price_2ml} onChangeText={(v) => setField("price_2ml", formatNumberWithDots(v))} placeholder="0" placeholderTextColor={COLORS.textMuted} keyboardType="number-pad" />
-              </View>
-              <View style={styles.priceColumn}>
-                <Text style={styles.priceLabel}>3 ml <Text style={{ color: "#EF4444" }}>*</Text></Text>
-                <AppTextInput style={styles.input} value={form.price_3ml} onChangeText={(v) => setField("price_3ml", formatNumberWithDots(v))} placeholder="0" placeholderTextColor={COLORS.textMuted} keyboardType="number-pad" />
-              </View>
-              <View style={styles.priceColumn}>
-                <Text style={styles.priceLabel}>5 ml <Text style={{ color: "#EF4444" }}>*</Text></Text>
-                <AppTextInput style={styles.input} value={form.price_5ml} onChangeText={(v) => setField("price_5ml", formatNumberWithDots(v))} placeholder="0" placeholderTextColor={COLORS.textMuted} keyboardType="number-pad" />
-              </View>
-              <View style={styles.priceColumn}>
-                <Text style={styles.priceLabel}>10 ml <Text style={{ color: "#EF4444" }}>*</Text></Text>
-                <AppTextInput style={styles.input} value={form.price_10ml} onChangeText={(v) => setField("price_10ml", formatNumberWithDots(v))} placeholder="0" placeholderTextColor={COLORS.textMuted} keyboardType="number-pad" />
-              </View>
+              {PRICE_SIZES.map((item) => (
+                <View key={item.key} style={[styles.priceColumn, { width: priceColumnWidth }]}>
+                  <Text style={styles.priceLabel}>
+                    {item.label} <Text style={{ color: "#EF4444" }}>*</Text>
+                  </Text>
+                  <AppTextInput
+                    style={styles.input}
+                    value={form[item.key]}
+                    onChangeText={(v) => setField(item.key, formatNumberWithDots(v))}
+                    placeholder="0"
+                    placeholderTextColor={COLORS.textMuted}
+                    keyboardType="number-pad"
+                  />
+                </View>
+              ))}
             </View>
 
             <Text style={styles.label}>Sisa Stok (ml, dipakai bersama semua ukuran)</Text>
@@ -298,9 +316,9 @@ export default function AdminProductFormScreen({ route, navigation }) {
             </View>
           )}
 
-          <Pressable 
-            style={({ pressed }) => [styles.saveButton, pressed && { opacity: 0.8 }]} 
-            onPress={handleSave} 
+          <Pressable
+            style={({ pressed }) => [styles.saveButton, pressed && { opacity: 0.8 }]}
+            onPress={handleSave}
             disabled={isSaving}
           >
             {isSaving ? (
@@ -320,14 +338,14 @@ export default function AdminProductFormScreen({ route, navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  
+
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: SPACING.md,
-    ...CARD_SHADOW
+    ...CARD_SHADOW,
   },
   cardSectionTitle: {
     color: COLORS.text,
@@ -340,87 +358,87 @@ const styles = StyleSheet.create({
   },
 
   imagePickerWrapper: { alignItems: "center", gap: 10, marginVertical: 4 },
-  imagePicker: { 
-    width: 110, 
-    height: 110, 
-    backgroundColor: COLORS.background, 
-    borderWidth: 1.5, 
-    borderColor: COLORS.border, 
+  imagePicker: {
+    width: 110,
+    height: 110,
+    backgroundColor: COLORS.background,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
     borderStyle: "dashed",
-    borderRadius: RADIUS.md, 
-    alignItems: "center", 
-    justifyContent: "center", 
-    overflow: "hidden" 
+    borderRadius: RADIUS.md,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
   previewImage: { width: "100%", height: "100%" },
   imagePlaceholderContent: { alignItems: "center", justifyContent: "center", gap: 4 },
   imagePickerText: { color: COLORS.textMuted, fontSize: 10, textAlign: "center", fontWeight: "600" },
-  
-  changeImageButton: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    justifyContent: "center", 
-    gap: 6, 
-    backgroundColor: `${COLORS.primary}12`, 
-    borderWidth: 1, 
-    borderColor: `${COLORS.primary}30`, 
-    borderRadius: RADIUS.full, 
+
+  changeImageButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: `${COLORS.primary}12`,
+    borderWidth: 1,
+    borderColor: `${COLORS.primary}30`,
+    borderRadius: RADIUS.full,
     paddingVertical: 6,
-    paddingHorizontal: 14 
+    paddingHorizontal: 14,
   },
   changeImageText: { color: COLORS.primary, fontSize: 12, fontWeight: "700" },
 
   label: { color: COLORS.textMuted, fontSize: 12, marginTop: 10, marginBottom: 4, fontWeight: "600" },
-  input: { 
-    backgroundColor: COLORS.background, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: RADIUS.sm, 
-    paddingHorizontal: 12, 
-    paddingVertical: 10, 
+  input: {
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     color: COLORS.text,
-    fontSize: 14
-  },
-  
-  inputWithSuffixContainer: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    backgroundColor: COLORS.surface, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: 8, 
-    paddingRight: 14 
-  },
-  inputWithoutBorder: { 
-    flex: 1, 
-    borderWidth: 0, 
-    backgroundColor: "transparent" 
-  },
-  inlineSuffix: { 
-    color: COLORS.textMuted, 
-    fontSize: 14, 
-    fontWeight: "600" 
+    fontSize: 14,
   },
 
-  textAreaLong: { height: 180, paddingTop: 12 },
-  
+  inputWithSuffixContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 8,
+    paddingRight: 14,
+  },
+  inputWithoutBorder: {
+    flex: 1,
+    borderWidth: 0,
+    backgroundColor: "transparent",
+  },
+  inlineSuffix: {
+    color: COLORS.textMuted,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+
+  textAreaLong: { height: 150, paddingTop: 12 },
+
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 2 },
-  chip: { 
-    backgroundColor: COLORS.background, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: RADIUS.sm, 
-    paddingVertical: 8, 
-    paddingHorizontal: 16,
+  chip: {
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
     flexGrow: 1,
-    alignItems: "center"
+    alignItems: "center",
   },
   chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   chipText: { color: COLORS.textMuted, fontSize: 12, fontWeight: "600" },
   chipTextActive: { color: COLORS.surface, fontWeight: "700" },
 
   priceGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  priceColumn: { width: "48%", flexGrow: 1 },
+  priceColumn: { flexGrow: 1 },
   priceLabel: { color: COLORS.text, fontSize: 12, fontWeight: "700", marginBottom: 4 },
 
   errorBox: {
@@ -435,17 +453,16 @@ const styles = StyleSheet.create({
   },
   errorText: { color: "#EF4444", fontSize: 12, fontWeight: "600", flex: 1 },
 
-  saveButton: { 
-    backgroundColor: COLORS.primary, 
-    borderRadius: RADIUS.md, 
+  saveButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    padding: SPACING.md, 
-    marginTop: SPACING.sm, 
-    marginBottom: SPACING.xl,
-    ...CARD_SHADOW
+    padding: SPACING.md,
+    marginTop: SPACING.sm,
+    ...CARD_SHADOW,
   },
   saveButtonText: { color: COLORS.surface, fontWeight: "800", fontSize: 15 },
 });

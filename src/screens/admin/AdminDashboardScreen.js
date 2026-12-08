@@ -1,12 +1,21 @@
 import { useState, useCallback } from "react";
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Pressable, RefreshControl } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  useWindowDimensions,
+} from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
 import { getDashboardStats, getAdminInventory } from "../../services/adminService";
 import { getAllProducts } from "../../services/productService";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 function formatRupiah(amount) {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(amount || 0);
@@ -41,6 +50,11 @@ const totalStock = (p) => Number(p.stock_ml) || 0;
 const EMPTY_STOCK = { products: [], summary: { habis: 0, menipis: 0, aman: 0 } };
 
 export default function AdminDashboardScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const statCardWidth = (width - SPACING.lg * 2 - SPACING.md) / 2;
+
   const [data, setData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [allProducts, setAllProducts] = useState([]);
@@ -109,15 +123,17 @@ export default function AdminDashboardScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScrollView 
-        contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 40 }}
+      <ScrollView
+        contentContainerStyle={{
+          padding: SPACING.lg,
+          paddingBottom: Math.max(insets.bottom + 24, 40),
+        }}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
       >
-        {/* HEADER / WELCOME SECTION */}
         <View style={styles.headerContainer}>
-          <View>
+          <View style={{ flex: 1, paddingRight: 8 }}>
             <Text style={styles.welcomeSubtitle}>Panel Kontrol Admin</Text>
-            <Text style={styles.welcomeTitle}>Decant Temcy</Text>
+            <Text style={[styles.welcomeTitle, isSmallScreen && { fontSize: 19 }]}>Decant Temcy</Text>
           </View>
           <View style={styles.adminBadge}>
             <Ionicons name="shield-checkmark" size={16} color={COLORS.primary} />
@@ -125,7 +141,6 @@ export default function AdminDashboardScreen({ navigation }) {
           </View>
         </View>
 
-        {/* ALERT BANNER */}
         {habis + menipis > 0 && isAlertVisible && (
           <Pressable
             style={({ pressed }) => [styles.alertBanner, pressed && { opacity: 0.8 }]}
@@ -149,23 +164,27 @@ export default function AdminDashboardScreen({ navigation }) {
           </Pressable>
         )}
 
-        {/* STATS GRID */}
         <Text style={styles.sectionHeaderTitle}>Ringkasan Performa</Text>
         <View style={styles.statGrid}>
           {STAT_CONFIGS.map((card) => (
-            <View key={card.key} style={styles.statCard}>
+            <View key={card.key} style={[styles.statCard, { width: statCardWidth }]}>
               <View style={[styles.statIconWrapper, { backgroundColor: card.bg }]}>
                 <Ionicons name={card.icon} size={20} color={card.color} />
               </View>
-              <Text style={styles.statValue}>
+              <Text
+                style={[styles.statValue, isSmallScreen && { fontSize: 16 }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
                 {card.isCurrency ? formatRupiah(data.stats[card.key]) : data.stats[card.key]}
               </Text>
-              <Text style={styles.statLabel}>{card.label}</Text>
+              <Text style={styles.statLabel} numberOfLines={1}>
+                {card.label}
+              </Text>
             </View>
           ))}
         </View>
 
-        {/* STATUS PESANAN */}
         <Text style={styles.sectionHeaderTitle}>Status Pesanan Aktif</Text>
         <View style={styles.statusRow}>
           {data.ordersByStatus.map((s) => {
@@ -174,13 +193,14 @@ export default function AdminDashboardScreen({ navigation }) {
             return (
               <View key={s.status} style={[styles.statusChip, { borderColor: `${color}40`, backgroundColor: `${color}08` }]}>
                 <Text style={[styles.statusChipCount, { color }]}>{s.count}</Text>
-                <Text style={styles.statusChipLabel}>{label}</Text>
+                <Text style={styles.statusChipLabel} numberOfLines={1}>
+                  {label}
+                </Text>
               </View>
             );
           })}
         </View>
 
-        {/* PESANAN TERBARU */}
         <Text style={styles.sectionHeaderTitle}>Pesanan Terbaru</Text>
         {Array.from(new Map(data.recentOrders.map((o) => [o.order_id, o])).values()).slice(0, 5).map((order, index) => {
           const statusLabel = STATUS_LABELS[order.status] || order.status;
@@ -189,13 +209,15 @@ export default function AdminDashboardScreen({ navigation }) {
           return (
             <View key={`order-${order.order_id}-${index}`} style={styles.orderCard}>
               <View style={styles.orderRow}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1, paddingRight: 8 }}>
                   <Ionicons name="receipt-outline" size={16} color={COLORS.primary} />
-                  <Text style={styles.orderCode}>{order.order_code}</Text>
+                  <Text style={styles.orderCode} numberOfLines={1}>
+                    {order.order_code}
+                  </Text>
                 </View>
                 <Text style={styles.orderTotal}>{formatRupiah(order.total_price)}</Text>
               </View>
-              <Text style={styles.orderCustomer}>
+              <Text style={styles.orderCustomer} numberOfLines={1}>
                 <Ionicons name="person-outline" size={12} color={COLORS.textMuted} /> {order.user?.full_name || "Pelanggan"} · {order.user?.email}
               </Text>
               <View style={styles.orderBottomRow}>
@@ -208,7 +230,6 @@ export default function AdminDashboardScreen({ navigation }) {
           );
         })}
 
-        {/* REKOMENDASI BISNIS */}
         {(urgentRestock.length > 0 || slowMovingProducts.length > 0) && (
           <>
             <Text style={styles.sectionHeaderTitle}>Rekomendasi Bisnis & Stok</Text>
@@ -250,7 +271,7 @@ export default function AdminDashboardScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   centerContainer: { flex: 1, backgroundColor: COLORS.background, alignItems: "center", justifyContent: "center" },
-  
+
   headerContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -269,19 +290,20 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
     borderWidth: 1,
     borderColor: `${COLORS.primary}30`,
+    flexShrink: 0,
   },
   adminBadgeText: { color: COLORS.primary, fontSize: 11, fontWeight: "700" },
 
-  alertBanner: { 
-    flexDirection: "row", 
+  alertBanner: {
+    flexDirection: "row",
     alignItems: "center",
-    gap: 12, 
-    backgroundColor: "rgba(245, 158, 11, 0.08)", 
-    borderWidth: 1, 
-    borderColor: "rgba(245, 158, 11, 0.3)", 
-    borderRadius: RADIUS.md, 
-    padding: SPACING.md, 
-    marginBottom: SPACING.lg 
+    gap: 12,
+    backgroundColor: "rgba(245, 158, 11, 0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(245, 158, 11, 0.3)",
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.lg,
   },
   alertIconBox: {
     width: 36,
@@ -290,30 +312,30 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(245, 158, 11, 0.15)",
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   alertTitle: { color: "#D97706", fontWeight: "700", fontSize: 13 },
   alertText: { color: COLORS.textMuted, fontSize: 11, marginTop: 2, lineHeight: 15 },
   closeAlertBtn: { padding: 4 },
-  
-  sectionHeaderTitle: { 
-    color: COLORS.text, 
-    fontSize: 13, 
+
+  sectionHeaderTitle: {
+    color: COLORS.text,
+    fontSize: 13,
     fontWeight: "700",
-    textTransform: "uppercase", 
+    textTransform: "uppercase",
     letterSpacing: 0.5,
-    marginTop: SPACING.lg, 
-    marginBottom: SPACING.sm 
+    marginTop: SPACING.lg,
+    marginBottom: SPACING.sm,
   },
 
   statGrid: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.md },
-  statCard: { 
-    width: "48%", 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    padding: SPACING.md, 
-    ...CARD_SHADOW 
+  statCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    ...CARD_SHADOW,
   },
   statIconWrapper: {
     width: 36,
@@ -327,40 +349,40 @@ const styles = StyleSheet.create({
   statLabel: { color: COLORS.textMuted, fontSize: 11, marginTop: 2, fontWeight: "500" },
 
   statusRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  statusChip: { 
-    borderWidth: 1, 
-    borderRadius: RADIUS.md, 
-    paddingVertical: 10, 
-    paddingHorizontal: 12, 
-    alignItems: "center", 
-    minWidth: 80,
+  statusChip: {
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    alignItems: "center",
+    minWidth: "30%",
     flexGrow: 1,
   },
   statusChipCount: { fontWeight: "800", fontSize: 15 },
   statusChipLabel: { color: COLORS.textMuted, fontSize: 10, marginTop: 2, textTransform: "uppercase", fontWeight: "600" },
 
-  orderCard: { 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    padding: SPACING.md, 
-    marginBottom: SPACING.sm, 
-    ...CARD_SHADOW 
+  orderCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    marginBottom: SPACING.sm,
+    ...CARD_SHADOW,
   },
   orderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   orderCode: { color: COLORS.text, fontWeight: "700", fontSize: 13 },
-  orderTotal: { color: COLORS.primary, fontWeight: "800", fontSize: 13 },
+  orderTotal: { color: COLORS.primary, fontWeight: "800", fontSize: 13, flexShrink: 0 },
   orderCustomer: { color: COLORS.textMuted, fontSize: 11, marginTop: 6, fontWeight: "500" },
   orderBottomRow: { flexDirection: "row", marginTop: 10, alignItems: "center" },
-  
-  statusBadge: { 
+
+  statusBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    borderRadius: RADIUS.full, 
-    height: 22, 
-    paddingHorizontal: 10, 
+    borderRadius: RADIUS.full,
+    height: 22,
+    paddingHorizontal: 10,
   },
   statusDot: {
     width: 6,
@@ -368,19 +390,19 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
   },
   statusBadgeText: { fontSize: 10, fontWeight: "700", textTransform: "uppercase" },
-  
-  recommendationCard: { 
-    flexDirection: "row", 
+
+  recommendationCard: {
+    flexDirection: "row",
     alignItems: "center",
-    gap: 12, 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     borderLeftWidth: 4,
-    padding: SPACING.md, 
-    marginBottom: SPACING.sm, 
-    ...CARD_SHADOW 
+    padding: SPACING.md,
+    marginBottom: SPACING.sm,
+    ...CARD_SHADOW,
   },
   recIconBox: {
     width: 34,
@@ -388,6 +410,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   recommendationTitle: { color: COLORS.text, fontWeight: "700", fontSize: 12 },
   recommendationText: { color: COLORS.textMuted, fontSize: 11, marginTop: 3, lineHeight: 15 },

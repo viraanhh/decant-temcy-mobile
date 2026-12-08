@@ -1,6 +1,16 @@
 import { useState, useCallback } from "react";
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, RefreshControl } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  RefreshControl,
+  useWindowDimensions,
+} from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
@@ -31,12 +41,16 @@ const getGreeting = () => {
 };
 
 export default function SysAdminDashboardScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+
   const { user } = useAuth();
 
   const [users, setUsers] = useState([]);
   const [total, setTotal] = useState(0);
   const [usersLoading, setUsersLoading] = useState(true);
-  const [status, setStatus] = useState(null); // null = sedang diperiksa
+  const [status, setStatus] = useState(null);
   const [logs, setLogs] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -85,25 +99,31 @@ export default function SysAdminDashboardScreen({ navigation }) {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.xl, paddingBottom: 60 }}
+      contentContainerStyle={{
+        padding: SPACING.lg,
+        gap: SPACING.xl,
+        paddingBottom: Math.max(insets.bottom + 40, 60),
+      }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
     >
-      {/* HEADER / HERO SECTION */}
       <View style={styles.hero}>
         <View style={{ flex: 1 }}>
           <View style={styles.heroTopRow}>
-            <Text style={styles.date}>{today}</Text>
+            <Text style={[styles.date, { flex: 1, paddingRight: 8 }]} numberOfLines={1}>
+              {today}
+            </Text>
             <View style={styles.roleChip}>
               <Ionicons name="shield-checkmark" size={12} color="#8B5CF6" />
               <Text style={styles.roleChipText}>SysAdmin</Text>
             </View>
           </View>
           <Text style={styles.greeting}>{getGreeting()},</Text>
-          <Text style={styles.name} numberOfLines={1}>{user?.name || "Administrator"}</Text>
+          <Text style={[styles.name, isSmallScreen && { fontSize: 22 }]} numberOfLines={1}>
+            {user?.name || "Administrator"}
+          </Text>
         </View>
       </View>
 
-      {/* STATUS LAYANAN (SERVER HEALTH) */}
       <View>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Kesehatan Server</Text>
@@ -111,8 +131,8 @@ export default function SysAdminDashboardScreen({ navigation }) {
             <Text style={styles.link}>Detail Server</Text>
           </Pressable>
         </View>
-        <Pressable 
-          style={({ pressed }) => [styles.statusStrip, pressed && { opacity: 0.8 }]} 
+        <Pressable
+          style={({ pressed }) => [styles.statusStrip, pressed && { opacity: 0.8 }]}
           onPress={() => navigation.navigate("Monitoring")}
         >
           {SERVICES.map((s, index) => {
@@ -120,9 +140,9 @@ export default function SysAdminDashboardScreen({ navigation }) {
             return (
               <View key={s.key} style={[styles.statusItem, index !== SERVICES.length - 1 && styles.statusBorder]}>
                 <View style={[styles.dot, { backgroundColor: dotColor(st) }]} />
-                <View>
-                  <Text style={styles.statusLabel}>{s.label}</Text>
-                  <Text style={[styles.statusValue, { color: dotColor(st) }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.statusLabel} numberOfLines={1}>{s.label}</Text>
+                  <Text style={[styles.statusValue, { color: dotColor(st) }]} numberOfLines={1}>
                     {status === null ? "Loading…" : status.error ? "Error" : (st || "unknown").toUpperCase()}
                   </Text>
                 </View>
@@ -132,7 +152,6 @@ export default function SysAdminDashboardScreen({ navigation }) {
         </Pressable>
       </View>
 
-      {/* STATISTIK AKUN PENGGUNA */}
       <View>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Manajemen Pengguna</Text>
@@ -140,29 +159,35 @@ export default function SysAdminDashboardScreen({ navigation }) {
             <Text style={styles.link}>Kelola Semua</Text>
           </Pressable>
         </View>
-        
+
         {usersLoading ? (
           <ActivityIndicator color={COLORS.primary} style={{ marginVertical: 30 }} />
         ) : (
           <>
             <View style={styles.roleRow}>
               {ROLE_CARDS.map((r) => (
-                <Pressable 
-                  key={r.key} 
-                  style={({ pressed }) => [styles.roleCard, pressed && { transform: [{ scale: 0.97 }] }]} 
+                <Pressable
+                  key={r.key}
+                  style={({ pressed }) => [
+                    styles.roleCard,
+                    isSmallScreen && { padding: SPACING.sm },
+                    pressed && { transform: [{ scale: 0.97 }] },
+                  ]}
                   onPress={() => goUsers(r.key)}
                 >
                   <View style={[styles.roleIcon, { backgroundColor: r.bg }]}>
                     <Ionicons name={r.icon} size={20} color={r.color} />
                   </View>
-                  <Text style={styles.roleCount}>{countRole(r.key)}</Text>
-                  <Text style={styles.roleLabel}>{r.label}</Text>
+                  <Text style={[styles.roleCount, isSmallScreen && { fontSize: 20 }]}>{countRole(r.key)}</Text>
+                  <Text style={[styles.roleLabel, isSmallScreen && { fontSize: 11 }]} numberOfLines={1}>
+                    {r.label}
+                  </Text>
                 </Pressable>
               ))}
             </View>
 
-            <Pressable 
-              style={({ pressed }) => [styles.totalCard, pressed && { backgroundColor: "rgba(0,0,0,0.02)" }]} 
+            <Pressable
+              style={({ pressed }) => [styles.totalCard, pressed && { backgroundColor: "rgba(0,0,0,0.02)" }]}
               onPress={() => goUsers("")}
             >
               <View style={[styles.totalIconBox, { backgroundColor: "rgba(16, 185, 129, 0.12)" }]}>
@@ -182,43 +207,41 @@ export default function SysAdminDashboardScreen({ navigation }) {
         )}
       </View>
 
-      {/* AKSI CEPAT */}
       <View>
         <Text style={styles.sectionTitle}>Aksi Cepat</Text>
         <View style={styles.actionRow}>
-          <Pressable 
-            style={({ pressed }) => [styles.actionCard, pressed && { backgroundColor: "rgba(0,0,0,0.02)" }]} 
+          <Pressable
+            style={({ pressed }) => [styles.actionCard, pressed && { backgroundColor: "rgba(0,0,0,0.02)" }]}
             onPress={goAddUser}
           >
             <View style={styles.actionIconBox}>
               <Ionicons name="person-add-outline" size={20} color={COLORS.primary} />
             </View>
-            <Text style={styles.actionText}>Buat Akun</Text>
+            <Text style={styles.actionText} numberOfLines={1}>Buat Akun</Text>
           </Pressable>
-          
-          <Pressable 
-            style={({ pressed }) => [styles.actionCard, pressed && { backgroundColor: "rgba(0,0,0,0.02)" }]} 
+
+          <Pressable
+            style={({ pressed }) => [styles.actionCard, pressed && { backgroundColor: "rgba(0,0,0,0.02)" }]}
             onPress={() => navigation.navigate("Monitoring")}
           >
             <View style={styles.actionIconBox}>
               <Ionicons name="pulse-outline" size={20} color={COLORS.primary} />
             </View>
-            <Text style={styles.actionText}>Monitoring</Text>
+            <Text style={styles.actionText} numberOfLines={1}>Monitoring</Text>
           </Pressable>
-          
-          <Pressable 
-            style={({ pressed }) => [styles.actionCard, pressed && { backgroundColor: "rgba(0,0,0,0.02)" }]} 
+
+          <Pressable
+            style={({ pressed }) => [styles.actionCard, pressed && { backgroundColor: "rgba(0,0,0,0.02)" }]}
             onPress={() => navigation.navigate("Konfigurasi")}
           >
             <View style={styles.actionIconBox}>
               <Ionicons name="options-outline" size={20} color={COLORS.primary} />
             </View>
-            <Text style={styles.actionText}>Konfigurasi</Text>
+            <Text style={styles.actionText} numberOfLines={1}>Konfigurasi</Text>
           </Pressable>
         </View>
       </View>
 
-      {/* LOG AKTIVITAS TERBARU */}
       <View>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Log Aktivitas Sistem</Text>
@@ -226,7 +249,7 @@ export default function SysAdminDashboardScreen({ navigation }) {
             <Text style={styles.link}>Selengkapnya</Text>
           </Pressable>
         </View>
-        
+
         {logs.length === 0 ? (
           <View style={styles.emptyLogBox}>
             <Ionicons name="document-text-outline" size={32} color={COLORS.textMuted} />
@@ -240,10 +263,10 @@ export default function SysAdminDashboardScreen({ navigation }) {
               return (
                 <View key={log.log_id} style={[styles.logItem, index !== logs.length - 1 && styles.logBorderBottom]}>
                   <View style={[styles.logIconBox, { backgroundColor: bgColor }]}>
-                    <Ionicons 
-                      name={log.level === 'error' ? "warning" : log.level === 'warning' ? "alert-circle" : "information-circle"} 
-                      size={16} 
-                      color={color} 
+                    <Ionicons
+                      name={log.level === "error" ? "warning" : log.level === "warning" ? "alert-circle" : "information-circle"}
+                      size={16}
+                      color={color}
                     />
                   </View>
                   <View style={{ flex: 1 }}>
@@ -268,11 +291,11 @@ export default function SysAdminDashboardScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  
+
   hero: { marginBottom: 4 },
   heroTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
   date: { color: COLORS.textMuted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
-  roleChip: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(139, 92, 246, 0.1)", borderRadius: RADIUS.full, paddingVertical: 4, paddingHorizontal: 10, borderWidth: 1, borderColor: "rgba(139, 92, 246, 0.2)" },
+  roleChip: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(139, 92, 246, 0.1)", borderRadius: RADIUS.full, paddingVertical: 4, paddingHorizontal: 10, borderWidth: 1, borderColor: "rgba(139, 92, 246, 0.2)", flexShrink: 0 },
   roleChipText: { color: "#8B5CF6", fontSize: 11, fontWeight: "800" },
   greeting: { color: COLORS.text, fontSize: 16, fontWeight: "600", marginBottom: 2 },
   name: { color: COLORS.primary, fontSize: 26, fontWeight: "800" },
@@ -282,35 +305,35 @@ const styles = StyleSheet.create({
   link: { color: COLORS.primary, fontSize: 12, fontWeight: "750" },
 
   statusStrip: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: COLORS.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.md, ...CARD_SHADOW },
-  statusItem: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-  statusBorder: { borderRightWidth: 1, borderRightColor: COLORS.border, marginRight: SPACING.sm },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  statusItem: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
+  statusBorder: { borderRightWidth: 1, borderRightColor: COLORS.border, marginRight: SPACING.sm, paddingRight: 4 },
+  dot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
   statusLabel: { color: COLORS.textMuted, fontSize: 10, fontWeight: "600", textTransform: "uppercase" },
-  statusValue: { fontSize: 12, fontWeight: "800", marginTop: 2 },
+  statusValue: { fontSize: 11, fontWeight: "800", marginTop: 2 },
 
   roleRow: { flexDirection: "row", gap: SPACING.sm },
   roleCard: { flex: 1, backgroundColor: COLORS.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.md, alignItems: "flex-start", ...CARD_SHADOW },
   roleIcon: { width: 40, height: 40, borderRadius: RADIUS.sm, alignItems: "center", justifyContent: "center", marginBottom: 12 },
   roleCount: { color: COLORS.text, fontSize: 24, fontWeight: "800", marginBottom: 2 },
   roleLabel: { color: COLORS.textMuted, fontSize: 12, fontWeight: "600" },
-  
+
   totalCard: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: SPACING.md, backgroundColor: COLORS.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.md, ...CARD_SHADOW },
-  totalIconBox: { width: 36, height: 36, borderRadius: RADIUS.full, alignItems: "center", justifyContent: "center" },
+  totalIconBox: { width: 36, height: 36, borderRadius: RADIUS.full, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   totalValue: { color: COLORS.text, fontSize: 14, fontWeight: "750" },
   totalHintText: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
 
   actionRow: { flexDirection: "row", gap: SPACING.sm, marginTop: 4 },
-  actionCard: { flex: 1, alignItems: "center", backgroundColor: COLORS.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, paddingVertical: SPACING.md, gap: 10, ...CARD_SHADOW },
+  actionCard: { flex: 1, alignItems: "center", backgroundColor: COLORS.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, paddingVertical: SPACING.md, paddingHorizontal: 6, gap: 10, ...CARD_SHADOW },
   actionIconBox: { width: 44, height: 44, borderRadius: RADIUS.full, backgroundColor: `${COLORS.primary}12`, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: `${COLORS.primary}20` },
-  actionText: { color: COLORS.text, fontSize: 12, fontWeight: "700" },
+  actionText: { color: COLORS.text, fontSize: 12, fontWeight: "700", textAlign: "center" },
 
   emptyLogBox: { alignItems: "center", justifyContent: "center", backgroundColor: COLORS.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, paddingVertical: 40, gap: 10, ...CARD_SHADOW },
   emptyText: { color: COLORS.textMuted, fontSize: 13, fontWeight: "500" },
-  
+
   logContainer: { backgroundColor: COLORS.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, ...CARD_SHADOW },
   logItem: { flexDirection: "row", alignItems: "center", gap: 12, padding: SPACING.md },
   logBorderBottom: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  logIconBox: { width: 32, height: 32, borderRadius: RADIUS.sm, alignItems: "center", justifyContent: "center" },
+  logIconBox: { width: 32, height: 32, borderRadius: RADIUS.sm, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   logMessage: { color: COLORS.text, fontSize: 13, fontWeight: "600", marginBottom: 6, lineHeight: 18 },
   logMetaRow: { flexDirection: "row", alignItems: "center" },
   logLevel: { fontSize: 10, fontWeight: "800" },

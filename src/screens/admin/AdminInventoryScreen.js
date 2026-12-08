@@ -1,6 +1,17 @@
 import { useState, useCallback, useEffect } from "react";
-import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, Keyboard, Modal } from "react-native";
+import {
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  Keyboard,
+  Modal,
+  useWindowDimensions,
+} from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
@@ -8,7 +19,7 @@ import { getAdminInventory, updateProductStock } from "../../services/adminServi
 import AppTextInput from "../../components/AppTextInput";
 
 const SIZES = [1, 2, 3, 5, 10];
-const LOW_STOCK_ML = 20; // sama dengan backend
+const LOW_STOCK_ML = 20;
 const PAGE_LIMIT = 12;
 const QUICK_ADD = [10, 50, 100];
 
@@ -71,6 +82,11 @@ function Pagination({ page, totalPages, onChangePage, disabled }) {
 }
 
 export default function AdminInventoryScreen() {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const modalMaxWidth = Math.min(width - 32, 360);
+
   const [products, setProducts] = useState([]);
   const [summary, setSummary] = useState({ habis: 0, menipis: 0, aman: 0 });
   const [search, setSearch] = useState("");
@@ -80,11 +96,11 @@ export default function AdminInventoryScreen() {
   const [total, setTotal] = useState(0);
   const [filter, setFilter] = useState("semua");
   const [isLoading, setIsLoading] = useState(true);
-  
+
   const [edits, setEdits] = useState({});
   const [savingId, setSavingId] = useState(null);
-  const [updateModal, setUpdateModal] = useState(null); // { product, oldMl, newMl }
-  const [errorDialog, setErrorDialog] = useState(null); // { title, message }
+  const [updateModal, setUpdateModal] = useState(null);
+  const [errorDialog, setErrorDialog] = useState(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -122,7 +138,6 @@ export default function AdminInventoryScreen() {
   };
 
   const setEdit = (id, value) => {
-    // Hanya membolehkan angka dan maksimal 1 titik desimal
     const clean = value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
     setEdits((prev) => ({ ...prev, [id]: clean }));
   };
@@ -157,7 +172,7 @@ export default function AdminInventoryScreen() {
         delete next[product.product_id];
         return next;
       });
-      load(); // Refresh data dari server
+      load();
     } catch (err) {
       setErrorDialog({ title: "Stok gagal tersimpan", message: err.message || "Periksa koneksi internet lalu coba lagi." });
     } finally {
@@ -185,11 +200,10 @@ export default function AdminInventoryScreen() {
           </View>
         </View>
 
-        {/* INFO STOK ML & UKURAN TERSEDIA */}
         <View style={styles.stockRow}>
-          <View>
+          <View style={{ flexShrink: 0 }}>
             <Text style={styles.stockLabel}>Sisa stok</Text>
-            <Text style={[styles.stockValue, { color: st.color }]}>{fmt(ml)} ml</Text>
+            <Text style={[styles.stockValue, { color: st.color }, isSmallScreen && { fontSize: 19 }]}>{fmt(ml)} ml</Text>
           </View>
           <View style={styles.sizeChips}>
             {SIZES.map((s) => {
@@ -205,7 +219,6 @@ export default function AdminInventoryScreen() {
           </View>
         </View>
 
-        {/* INPUT STOK BARU & QUICK ADD */}
         <View>
           <Text style={styles.inputLabel}>Perbarui stok (ml)</Text>
           <View style={styles.inputRow}>
@@ -221,9 +234,9 @@ export default function AdminInventoryScreen() {
 
           <View style={styles.quickRow}>
             {QUICK_ADD.map((n) => (
-              <Pressable 
-                key={n} 
-                style={styles.quickChip} 
+              <Pressable
+                key={n}
+                style={styles.quickChip}
                 onPress={() => setEdit(item.product_id, String(Math.round((ml + n) * 100) / 100))}
               >
                 <Text style={styles.quickText}>+{n} ml</Text>
@@ -232,7 +245,6 @@ export default function AdminInventoryScreen() {
           </View>
         </View>
 
-        {/* TOMBOL UPDATE */}
         <Pressable
           style={[styles.updateButton, !changed && styles.updateButtonOff]}
           disabled={!changed || saving}
@@ -255,11 +267,13 @@ export default function AdminInventoryScreen() {
         keyExtractor={(item) => String(item.product_id)}
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.sm, paddingBottom: 40 }}
+        contentContainerStyle={{
+          padding: SPACING.lg,
+          gap: SPACING.sm,
+          paddingBottom: Math.max(insets.bottom + 24, 40),
+        }}
         ListHeaderComponent={
           <View style={{ gap: SPACING.md }}>
-            
-            {/* SUMMARY CARDS */}
             <View style={styles.summaryRow}>
               {SUMMARY.map((s) => {
                 const active = filter === s.filter;
@@ -270,22 +284,21 @@ export default function AdminInventoryScreen() {
                     onPress={() => changeFilter(active ? "semua" : s.filter)}
                   >
                     <View style={[styles.statusDot, { backgroundColor: s.color }]} />
-                    <Text style={[styles.summaryValue, active && { color: s.color }]}>{summary[s.key]}</Text>
+                    <Text style={[styles.summaryValue, active && { color: s.color }, isSmallScreen && { fontSize: 20 }]}>{summary[s.key]}</Text>
                     <Text style={styles.summaryLabel}>{s.label}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
-            {/* SEARCH BOX */}
             <View style={styles.searchBox}>
               <Ionicons name="search" size={18} color={COLORS.textMuted} />
               <View style={{ flex: 1 }}>
-                <AppTextInput 
-                  style={styles.searchInput} 
-                  value={search} 
-                  onChangeText={setSearch} 
-                  placeholder="Cari parfum atau brand..." 
+                <AppTextInput
+                  style={styles.searchInput}
+                  value={search}
+                  onChangeText={setSearch}
+                  placeholder="Cari parfum atau brand..."
                 />
               </View>
               {!!search && (
@@ -295,7 +308,6 @@ export default function AdminInventoryScreen() {
               )}
             </View>
 
-            {/* FILTER CHIPS */}
             <View style={styles.filterRow}>
               {FILTERS.map((f) => (
                 <Pressable key={f.key} style={[styles.chip, filter === f.key && styles.chipActive]} onPress={() => changeFilter(f.key)}>
@@ -319,10 +331,9 @@ export default function AdminInventoryScreen() {
         }
       />
 
-      {/* UPDATE CONFIRMATION MODAL */}
       <Modal visible={!!updateModal} transparent animationType="fade" onRequestClose={() => setUpdateModal(null)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { maxWidth: modalMaxWidth }]}>
             <View style={styles.modalIconContainer}>
               <Ionicons name="flask-outline" size={32} color={COLORS.primary} />
             </View>
@@ -345,10 +356,9 @@ export default function AdminInventoryScreen() {
         </View>
       </Modal>
 
-      {/* ERROR MODAL */}
       <Modal visible={!!errorDialog} transparent animationType="fade" onRequestClose={() => setErrorDialog(null)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { maxWidth: modalMaxWidth }]}>
             <View style={[styles.modalIconContainer, { backgroundColor: "rgba(239,68,68,0.1)" }]}>
               <Ionicons name="alert-circle-outline" size={32} color="#ef4444" />
             </View>
@@ -386,14 +396,14 @@ const styles = StyleSheet.create({
   brand: { color: COLORS.primary, fontSize: 11, fontWeight: "700" },
   name: { color: COLORS.text, fontSize: 14, fontWeight: "700", marginTop: 2 },
   hpp: { color: COLORS.textMuted, fontSize: 10, marginTop: 3 },
-  statusPill: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: RADIUS.full, paddingVertical: 4, paddingHorizontal: 10 },
+  statusPill: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: RADIUS.full, paddingVertical: 4, paddingHorizontal: 10, flexShrink: 0 },
   statusText: { fontSize: 11, fontWeight: "700" },
 
-  stockRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  stockRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
   stockLabel: { color: COLORS.textMuted, fontSize: 10 },
   stockValue: { fontSize: 22, fontWeight: "800" },
-  sizeChips: { flexDirection: "row", gap: 6 },
-  sizeChip: { borderRadius: 8, borderWidth: 1, paddingVertical: 4, paddingHorizontal: 8 },
+  sizeChips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 5, flex: 1 },
+  sizeChip: { borderRadius: 8, borderWidth: 1, paddingVertical: 4, paddingHorizontal: 7 },
   sizeChipOk: { borderColor: "#3DBA6C50", backgroundColor: "#3DBA6C10" },
   sizeChipOff: { borderColor: COLORS.border, backgroundColor: COLORS.background },
   sizeChipText: { fontSize: 11, fontWeight: "700" },
@@ -403,7 +413,7 @@ const styles = StyleSheet.create({
   stockInput: { flex: 1, backgroundColor: "transparent", borderWidth: 0, padding: 10, color: COLORS.text, fontSize: 14 },
   stockInputChanged: { color: COLORS.primary, fontWeight: "700" },
   unit: { color: COLORS.textMuted, fontWeight: "600" },
-  quickRow: { flexDirection: "row", gap: 8, marginTop: 8 },
+  quickRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
   quickChip: { borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.full, paddingVertical: 6, paddingHorizontal: 14, backgroundColor: COLORS.background },
   quickText: { color: COLORS.textMuted, fontSize: 11, fontWeight: "700" },
 
@@ -412,7 +422,7 @@ const styles = StyleSheet.create({
   updateText: { color: COLORS.text, fontWeight: "700", fontSize: 13 },
 
   emptyText: { color: COLORS.textMuted, fontSize: 12, textAlign: "center", marginTop: 20 },
-  pagination: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: SPACING.sm, marginBottom: SPACING.lg },
+  pagination: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 6, marginTop: SPACING.sm, marginBottom: SPACING.lg },
   pageArrow: { width: 32, height: 32, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
   pageButton: { minWidth: 32, height: 32, paddingHorizontal: 6, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
   pageButtonActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
@@ -420,9 +430,9 @@ const styles = StyleSheet.create({
   pageButtonText: { color: COLORS.text, fontSize: 13, fontWeight: "500" },
   pageButtonTextActive: { color: COLORS.onPrimary, fontWeight: "700" },
   pageEllipsis: { color: COLORS.textMuted, fontSize: 13, marginHorizontal: 2 },
-  
+
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: SPACING.lg },
-  modalCard: { backgroundColor: COLORS.surface, borderRadius: 24, padding: 24, width: "100%", maxWidth: 340, alignItems: "center", elevation: 8 },
+  modalCard: { backgroundColor: COLORS.surface, borderRadius: 24, padding: 24, width: "100%", alignItems: "center", elevation: 8 },
   modalIconContainer: { width: 64, height: 64, borderRadius: 32, backgroundColor: "rgba(59,130,246,0.1)", justifyContent: "center", alignItems: "center", marginBottom: 16 },
   modalTitle: { color: COLORS.text, fontSize: 18, fontWeight: "700", marginBottom: 8, textAlign: "center" },
   modalSubtitle: { color: COLORS.textMuted, fontSize: 13, textAlign: "center", marginBottom: 12, fontWeight: "600" },

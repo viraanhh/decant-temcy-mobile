@@ -1,5 +1,17 @@
 import { useState } from "react";
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Modal, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  Modal,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../constants/colors";
 import { SPACING } from "../constants/theme";
@@ -13,6 +25,11 @@ const TONES = {
 };
 
 export default function WriteReviewScreen({ route, navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const contentMaxWidth = Math.min(width - 40, 480);
+
   const { productId, productName } = route.params;
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -47,33 +64,50 @@ export default function WriteReviewScreen({ route, navigation }) {
   const tone = TONES[dialog.tone] || TONES.warning;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView style={styles.container} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20 }}>
-        <Text style={styles.productName}>{productName}</Text>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: COLORS.background }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+    >
+      <ScrollView
+        style={styles.container}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 24, 32) },
+        ]}
+      >
+        <View style={[styles.innerWrapper, { maxWidth: contentMaxWidth }]}>
+          <Text style={styles.productName}>{productName}</Text>
 
-        <Text style={styles.label}>Beri Rating</Text>
-        <View style={styles.starRow}>
-          {[1, 2, 3, 4, 5].map((star) => (
-            <Pressable key={star} onPress={() => setRating(star)} hitSlop={6}>
-              <Ionicons name={star <= rating ? "star" : "star-outline"} size={34} color={star <= rating ? COLORS.warning : COLORS.border} />
-            </Pressable>
-          ))}
+          <Text style={styles.label}>Beri Rating</Text>
+          <View style={styles.starRow}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Pressable key={star} onPress={() => setRating(star)} hitSlop={6}>
+                <Ionicons
+                  name={star <= rating ? "star" : "star-outline"}
+                  size={isSmallScreen ? 30 : 34}
+                  color={star <= rating ? COLORS.warning : COLORS.border}
+                />
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.ratingLabel}>{RATING_LABEL[rating]}</Text>
+
+          <Text style={styles.label}>Ulasan Anda</Text>
+          <AppTextInput
+            style={styles.textArea}
+            value={comment}
+            onChangeText={setComment}
+            placeholder="Bagaimana pengalaman Anda dengan produk ini?"
+            multiline
+            numberOfLines={5}
+          />
+
+          <Pressable style={styles.submitButton} onPress={handleSubmit} disabled={isSubmitting}>
+            {isSubmitting ? <ActivityIndicator color={COLORS.onPrimary} /> : <Text style={styles.submitButtonText}>Kirim Ulasan</Text>}
+          </Pressable>
         </View>
-        <Text style={styles.ratingLabel}>{RATING_LABEL[rating]}</Text>
-
-        <Text style={styles.label}>Ulasan Anda</Text>
-        <AppTextInput
-          style={styles.textArea}
-          value={comment}
-          onChangeText={setComment}
-          placeholder="Bagaimana pengalaman Anda dengan produk ini?"
-          multiline
-          numberOfLines={5}
-        />
-
-        <Pressable style={styles.submitButton} onPress={handleSubmit} disabled={isSubmitting}>
-          {isSubmitting ? <ActivityIndicator color={COLORS.onPrimary} /> : <Text style={styles.submitButtonText}>Kirim Ulasan</Text>}
-        </Pressable>
       </ScrollView>
 
       <Modal visible={dialog.visible} transparent animationType="fade" onRequestClose={closeDialog}>
@@ -96,13 +130,21 @@ export default function WriteReviewScreen({ route, navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
+  scrollContent: { padding: 20, alignItems: "center", flexGrow: 1 },
+  innerWrapper: { width: "100%" },
   productName: { color: COLORS.text, fontSize: 15, fontWeight: "600", marginBottom: 20 },
   label: { color: COLORS.textMuted, fontSize: 12, marginBottom: 8 },
   starRow: { flexDirection: "row", gap: 6, marginBottom: 6 },
   ratingLabel: { color: COLORS.warning, fontSize: 12, fontWeight: "600", marginBottom: 20 },
   textArea: {
-    backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border,
-    borderRadius: 8, padding: 12, color: COLORS.text, textAlignVertical: "top", minHeight: 100,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 8,
+    padding: 12,
+    color: COLORS.text,
+    textAlignVertical: "top",
+    minHeight: 110,
   },
   submitButton: { backgroundColor: COLORS.primary, borderRadius: 8, padding: 14, alignItems: "center", marginTop: 24 },
   submitButtonText: { color: COLORS.onPrimary, fontWeight: "600" },

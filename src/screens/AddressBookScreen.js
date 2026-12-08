@@ -1,9 +1,11 @@
 import { View, Text, FlatList, Pressable, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../constants/colors";
 import { useAddress } from "../context/AddressContext";
 
 export default function AddressBookScreen({ navigation, route }) {
+  const insets = useSafeAreaInsets();
   const selectMode = route?.params?.selectMode ?? false;
   const { addresses, removeAddress, setAsDefault, selectAddress } = useAddress();
 
@@ -42,7 +44,7 @@ export default function AddressBookScreen({ navigation, route }) {
             <View style={styles.cardHeader}>
               <View style={styles.labelWrapper}>
                 <Ionicons name="bookmark" size={14} color={COLORS.primary} />
-                <Text style={styles.cardLabel}>{item.label}</Text>
+                <Text style={styles.cardLabel} numberOfLines={1}>{item.label}</Text>
               </View>
               {item.isDefault && (
                 <View style={styles.defaultBadge}>
@@ -52,7 +54,7 @@ export default function AddressBookScreen({ navigation, route }) {
             </View>
 
             <View style={styles.recipientRow}>
-              <Text style={styles.recipientName}>{item.recipientName}</Text>
+              <Text style={styles.recipientName} numberOfLines={1}>{item.recipientName}</Text>
               <Text style={styles.dotSeparator}>·</Text>
               <Text style={styles.recipientPhone}>{item.phone}</Text>
             </View>
@@ -89,8 +91,7 @@ export default function AddressBookScreen({ navigation, route }) {
         )}
       />
 
-      {/* Sticky Footer Button */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom + 8, 16) }]}>
         <Pressable
           style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }]}
           onPress={() => navigation.navigate("AddAddress", { selectMode })}
@@ -142,9 +143,9 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
     borderWidth: 1.5,
   },
-  cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
-  labelWrapper: { flexDirection: "row", alignItems: "center", gap: 6 },
-  cardLabel: { color: COLORS.text, fontSize: 15, fontWeight: "700" },
+  cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8, gap: 8 },
+  labelWrapper: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
+  cardLabel: { color: COLORS.text, fontSize: 15, fontWeight: "700", flexShrink: 1 },
 
   defaultBadge: {
     backgroundColor: `${COLORS.primary}15`,
@@ -153,13 +154,14 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 10,
     paddingVertical: 2,
+    flexShrink: 0,
   },
   defaultBadgeText: { color: COLORS.primary, fontSize: 10, fontWeight: "700" },
 
   recipientRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 },
-  recipientName: { color: COLORS.text, fontSize: 13, fontWeight: "600" },
+  recipientName: { color: COLORS.text, fontSize: 13, fontWeight: "600", flexShrink: 1 },
   dotSeparator: { color: COLORS.textMuted },
-  recipientPhone: { color: COLORS.textMuted, fontSize: 13 },
+  recipientPhone: { color: COLORS.textMuted, fontSize: 13, flexShrink: 0 },
 
   cardAddressText: { color: COLORS.textMuted, fontSize: 13, lineHeight: 18, marginBottom: 12 },
 
@@ -170,7 +172,8 @@ const styles = StyleSheet.create({
   actionLink: { color: COLORS.textMuted, fontSize: 12, fontWeight: "500" },
 
   footer: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
     backgroundColor: COLORS.surface,

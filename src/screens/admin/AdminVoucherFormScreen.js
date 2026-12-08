@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Platform, Alert, ScrollView, KeyboardAvoidingView } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  Platform,
+  Alert,
+  ScrollView,
+  KeyboardAvoidingView,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
@@ -12,7 +23,6 @@ const formatRibuan = (angka) => {
   return rawNumber.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 };
 
-// Fungsi untuk Auto-Format Tanggal DD/MM/YYYY
 const formatDateInput = (text) => {
   const cleaned = text.replace(/[^0-9]/g, "");
   let formatted = cleaned;
@@ -23,11 +33,11 @@ const formatDateInput = (text) => {
 
 function Chip({ label, active, onPress, customColor = COLORS.primary, iconName }) {
   return (
-    <Pressable 
+    <Pressable
       style={[
-        styles.chip, 
-        active && { backgroundColor: `${customColor}18`, borderColor: customColor }
-      ]} 
+        styles.chip,
+        active && { backgroundColor: `${customColor}18`, borderColor: customColor },
+      ]}
       onPress={onPress}
     >
       {iconName && <Ionicons name={iconName} size={15} color={active ? customColor : COLORS.textMuted} />}
@@ -37,6 +47,8 @@ function Chip({ label, active, onPress, customColor = COLORS.primary, iconName }
 }
 
 export default function AdminVoucherFormScreen({ route, navigation }) {
+  const insets = useSafeAreaInsets();
+
   const existing = route?.params?.voucher;
   const isEdit = !!existing;
 
@@ -51,7 +63,7 @@ export default function AdminVoucherFormScreen({ route, navigation }) {
   const [value, setValue] = useState(existing?.value ? String(existing.value) : "");
   const [minPurchase, setMinPurchase] = useState(existing?.min_purchase ? String(existing.min_purchase) : "0");
   const [maxDiscount, setMaxDiscount] = useState(existing?.max_discount ? String(existing.max_discount) : "");
-  
+
   const [quota, setQuota] = useState(existing?.quota ? String(existing.quota) : "1");
   const [expiredAt, setExpiredAt] = useState(initialDate);
   const [isActive, setIsActive] = useState(existing?.is_active ?? true);
@@ -99,12 +111,13 @@ export default function AdminVoucherFormScreen({ route, navigation }) {
 
   const handleDelete = () => {
     Alert.alert(
-      "Hapus Voucher", 
-      `Yakin ingin menghapus voucher "${existing.code}" secara permanen?`, 
+      "Hapus Voucher",
+      `Yakin ingin menghapus voucher "${existing.code}" secara permanen?`,
       [
         { text: "Batal", style: "cancel" },
         {
-          text: "Hapus", style: "destructive",
+          text: "Hapus",
+          style: "destructive",
           onPress: async () => {
             await deleteAdminVoucher(existing.voucher_id);
             navigation.goBack();
@@ -118,26 +131,30 @@ export default function AdminVoucherFormScreen({ route, navigation }) {
     <View style={styles.container}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
       >
         <ScrollView
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.md, paddingBottom: 60 }}
+          contentContainerStyle={{
+            padding: SPACING.lg,
+            gap: SPACING.md,
+            paddingBottom: Math.max(insets.bottom + 36, 60),
+          }}
         >
-          {/* KARTU KODE & STATUS VOUCHER */}
           <View style={styles.card}>
             <Text style={styles.cardSectionTitle}>Identitas & Status Voucher</Text>
-            
+
             <Text style={styles.label}>Kode Voucher <Text style={{ color: "#EF4444" }}>*</Text></Text>
-            <AppTextInput 
-              style={styles.input} 
-              value={code} 
-              onChangeText={(v) => setCode(v.toUpperCase())} 
-              placeholder="Contoh: PROMOLEBARAN" 
+            <AppTextInput
+              style={styles.input}
+              value={code}
+              onChangeText={(v) => setCode(v.toUpperCase())}
+              placeholder="Contoh: PROMOLEBARAN"
               placeholderTextColor={COLORS.textMuted}
-              autoCapitalize="characters" 
-              editable={!isEdit} 
+              autoCapitalize="characters"
+              editable={!isEdit}
             />
             {isEdit ? (
               <Text style={styles.hint}>Kode voucher tidak dapat diubah setelah dibuat.</Text>
@@ -147,105 +164,103 @@ export default function AdminVoucherFormScreen({ route, navigation }) {
 
             <Text style={styles.label}>Status Voucher</Text>
             <View style={styles.chipRow}>
-              <Chip 
-                label="Aktif" 
+              <Chip
+                label="Aktif"
                 iconName="checkmark-circle-outline"
-                active={isActive} 
-                onPress={() => setIsActive(true)} 
-                customColor="#10B981" 
+                active={isActive}
+                onPress={() => setIsActive(true)}
+                customColor="#10B981"
               />
-              <Chip 
-                label="Nonaktif" 
+              <Chip
+                label="Nonaktif"
                 iconName="close-circle-outline"
-                active={!isActive} 
-                onPress={() => setIsActive(false)} 
-                customColor="#EF4444" 
+                active={!isActive}
+                onPress={() => setIsActive(false)}
+                customColor="#EF4444"
               />
             </View>
           </View>
 
-          {/* KARTU PENGATURAN NILAI DISKON */}
           <View style={styles.card}>
             <Text style={styles.cardSectionTitle}>Pengaturan Diskon</Text>
 
             <Text style={styles.label}>Tipe Diskon</Text>
             <View style={styles.chipRow}>
-              <Chip 
-                label="Persentase (%)" 
+              <Chip
+                label="Persentase (%)"
                 iconName="pie-chart-outline"
-                active={type === "percentage"} 
-                onPress={() => setType("percentage")} 
-                customColor={COLORS.primary} 
+                active={type === "percentage"}
+                onPress={() => setType("percentage")}
+                customColor={COLORS.primary}
               />
-              <Chip 
-                label="Nominal Tetap (Rp)" 
+              <Chip
+                label="Nominal Tetap (Rp)"
                 iconName="cash-outline"
-                active={type === "fixed"} 
-                onPress={() => setType("fixed")} 
-                customColor={COLORS.primary} 
+                active={type === "fixed"}
+                onPress={() => setType("fixed")}
+                customColor={COLORS.primary}
               />
             </View>
 
             <Text style={styles.label}>
               {type === "percentage" ? "Nilai Diskon (%)" : "Nominal Potongan (Rp)"} <Text style={{ color: "#EF4444" }}>*</Text>
             </Text>
-            <AppTextInput 
-              style={styles.input} 
-              value={type === "percentage" ? value : formatRibuan(value)} 
+            <AppTextInput
+              style={styles.input}
+              value={type === "percentage" ? value : formatRibuan(value)}
               onChangeText={(text) => {
-                const rawValue = type === "percentage" ? text.replace(/[^0-9]/g, "") : text.replace(/[^0-9]/g, "");
+                const rawValue = text.replace(/[^0-9]/g, "");
                 setValue(rawValue);
-              }} 
-              placeholder={type === "percentage" ? "Contoh: 10" : "Contoh: 20.000"} 
+              }}
+              placeholder={type === "percentage" ? "Contoh: 10" : "Contoh: 20.000"}
               placeholderTextColor={COLORS.textMuted}
-              keyboardType="number-pad" 
+              keyboardType="number-pad"
             />
 
             {type === "percentage" && (
               <>
                 <Text style={styles.label}>Maksimal Potongan Diskon (Rp, Opsional)</Text>
-                <AppTextInput 
-                  style={styles.input} 
-                  value={formatRibuan(maxDiscount)} 
-                  onChangeText={(text) => setMaxDiscount(text.replace(/[^0-9]/g, ""))} 
-                  placeholder="Kosongkan jika tidak ada batas maksimal" 
+                <AppTextInput
+                  style={styles.input}
+                  value={formatRibuan(maxDiscount)}
+                  onChangeText={(text) => setMaxDiscount(text.replace(/[^0-9]/g, ""))}
+                  placeholder="Kosongkan jika tidak ada batas maksimal"
                   placeholderTextColor={COLORS.textMuted}
-                  keyboardType="number-pad" 
+                  keyboardType="number-pad"
                 />
               </>
             )}
           </View>
 
-          {/* KARTU KETENTUAN & KUOTA */}
           <View style={styles.card}>
             <Text style={styles.cardSectionTitle}>Ketentuan Penggunaan & Masa Aktif</Text>
 
             <Text style={styles.label}>Minimal Belanja (Rp)</Text>
-            <AppTextInput 
-              style={styles.input} 
-              value={formatRibuan(minPurchase)} 
-              onChangeText={(text) => setMinPurchase(text.replace(/[^0-9]/g, ""))} 
-              placeholder="0 (Tanpa minimal belanja)" 
+            <AppTextInput
+              style={styles.input}
+              value={formatRibuan(minPurchase)}
+              onChangeText={(text) => setMinPurchase(text.replace(/[^0-9]/g, ""))}
+              placeholder="0 (Tanpa minimal belanja)"
               placeholderTextColor={COLORS.textMuted}
-              keyboardType="number-pad" 
+              keyboardType="number-pad"
             />
 
             <Text style={styles.label}>Kuota Total Penggunaan</Text>
-            <AppTextInput 
-              style={styles.input} 
-              value={quota} 
-              onChangeText={(v) => setQuota(v.replace(/[^0-9]/g, ""))} 
-              placeholder="100" 
+            <AppTextInput
+              style={styles.input}
+              value={quota}
+              onChangeText={(v) => setQuota(v.replace(/[^0-9]/g, ""))}
+              placeholder="100"
               placeholderTextColor={COLORS.textMuted}
-              keyboardType="number-pad" 
+              keyboardType="number-pad"
             />
 
             <Text style={styles.label}>Tanggal Kedaluwarsa (DD/MM/YYYY, Opsional)</Text>
-            <AppTextInput 
-              style={styles.input} 
-              value={expiredAt} 
-              onChangeText={(text) => setExpiredAt(formatDateInput(text))} 
-              placeholder="DD/MM/YYYY (Cth: 31/12/2026)" 
+            <AppTextInput
+              style={styles.input}
+              value={expiredAt}
+              onChangeText={(text) => setExpiredAt(formatDateInput(text))}
+              placeholder="DD/MM/YYYY (Cth: 31/12/2026)"
               placeholderTextColor={COLORS.textMuted}
               keyboardType="number-pad"
               maxLength={10}
@@ -259,10 +274,9 @@ export default function AdminVoucherFormScreen({ route, navigation }) {
             </View>
           )}
 
-          {/* TOMBOL AKSI */}
-          <Pressable 
-            style={({ pressed }) => [styles.saveButton, pressed && { opacity: 0.8 }]} 
-            onPress={handleSave} 
+          <Pressable
+            style={({ pressed }) => [styles.saveButton, pressed && { opacity: 0.8 }]}
+            onPress={handleSave}
             disabled={isSaving}
           >
             {isSaving ? (
@@ -276,8 +290,8 @@ export default function AdminVoucherFormScreen({ route, navigation }) {
           </Pressable>
 
           {isEdit && (
-            <Pressable 
-              style={({ pressed }) => [styles.deleteButton, pressed && { backgroundColor: "rgba(239, 68, 68, 0.08)" }]} 
+            <Pressable
+              style={({ pressed }) => [styles.deleteButton, pressed && { backgroundColor: "rgba(239, 68, 68, 0.08)" }]}
               onPress={handleDelete}
             >
               <Ionicons name="trash-outline" size={18} color="#EF4444" />
@@ -292,14 +306,14 @@ export default function AdminVoucherFormScreen({ route, navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  
+
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: SPACING.md,
-    ...CARD_SHADOW
+    ...CARD_SHADOW,
   },
   cardSectionTitle: {
     color: COLORS.text,
@@ -313,31 +327,31 @@ const styles = StyleSheet.create({
 
   label: { color: COLORS.textMuted, fontSize: 12, marginTop: 10, marginBottom: 4, fontWeight: "600" },
   hint: { color: COLORS.textMuted, fontSize: 11, marginTop: 4, fontStyle: "italic" },
-  
-  input: { 
-    backgroundColor: COLORS.background, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: RADIUS.sm, 
-    paddingHorizontal: 12, 
-    paddingVertical: 10, 
+
+  input: {
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     color: COLORS.text,
-    fontSize: 14
+    fontSize: 14,
   },
 
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 2 },
-  chip: { 
+  chip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: COLORS.background, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: RADIUS.sm, 
-    paddingVertical: 9, 
-    paddingHorizontal: 16,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
     flexGrow: 1,
-    justifyContent: "center"
+    justifyContent: "center",
   },
   chipText: { color: COLORS.textMuted, fontSize: 12, fontWeight: "600" },
 
@@ -353,31 +367,30 @@ const styles = StyleSheet.create({
   },
   errorText: { color: "#EF4444", fontSize: 12, fontWeight: "600", flex: 1 },
 
-  saveButton: { 
-    backgroundColor: COLORS.primary, 
-    borderRadius: RADIUS.md, 
+  saveButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    padding: SPACING.md, 
-    marginTop: SPACING.sm, 
-    ...CARD_SHADOW
+    padding: SPACING.md,
+    marginTop: SPACING.sm,
+    ...CARD_SHADOW,
   },
   saveButtonText: { color: COLORS.surface, fontWeight: "800", fontSize: 15 },
-  
-  deleteButton: { 
+
+  deleteButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    borderWidth: 1, 
-    borderColor: "#EF4444", 
+    borderWidth: 1,
+    borderColor: "#EF4444",
     backgroundColor: "rgba(239, 68, 68, 0.05)",
-    borderRadius: RADIUS.md, 
-    padding: SPACING.md, 
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
     marginTop: SPACING.xs,
-    marginBottom: SPACING.xl 
   },
   deleteButtonText: { color: "#EF4444", fontWeight: "750", fontSize: 14 },
 });

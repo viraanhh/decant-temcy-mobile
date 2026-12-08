@@ -6,8 +6,9 @@ import {
   StyleSheet,
   ActivityIndicator,
   ScrollView,
+  useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
@@ -18,17 +19,18 @@ import ProductImage from "../components/ProductImage";
 import withLoginGuard from "../components/withLoginGuard";
 
 function CameraSearchScreen({ navigation }) {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const previewHeight = Math.min(Math.max(height * 0.32, 220), 340);
+  const contentMaxWidth = Math.min(width - 40, 560);
+
   const [imageUri, setImageUri] = useState(null);
   const [isSearching, setIsSearching] = useState(false);
   const [recognizedText, setRecognizedText] = useState(null);
-  
-  // Pisahkan state untuk exact match dan rekomendasi
   const [exactMatchProducts, setExactMatchProducts] = useState([]);
   const [recommendedProducts, setRecommendedProducts] = useState([]);
-  
   const [error, setError] = useState("");
 
-  // Reset hasil ketika meninggalkan halaman pemindai
   useFocusEffect(
     useCallback(() => {
       return () => {
@@ -49,7 +51,6 @@ function CameraSearchScreen({ navigation }) {
     setError("");
   };
 
-  // Ambil gambar dari kamera
   const pickFromCamera = async () => {
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
@@ -68,12 +69,11 @@ function CameraSearchScreen({ navigation }) {
         setImageUri(asset.uri);
         resetResult();
       }
-    } catch (err) {
+    } catch {
       setError("Gagal membuka kamera.");
     }
   };
 
-  // Ambil gambar dari galeri
   const pickFromGallery = async () => {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -94,12 +94,11 @@ function CameraSearchScreen({ navigation }) {
         setImageUri(asset.uri);
         resetResult();
       }
-    } catch (err) {
+    } catch {
       setError("Gagal membuka galeri.");
     }
   };
 
-  // Proses pemindaian gambar
   const handleSearch = async () => {
     if (!imageUri || isSearching) return;
 
@@ -115,23 +114,20 @@ function CameraSearchScreen({ navigation }) {
 
       setRecognizedText(recognizedText);
 
-      // Hilangkan duplikat produk berdasarkan ID
       const uniqueProducts = Array.from(
         new Map(
           matchedProducts.map((p) => [p.id, p])
         ).values()
       );
 
-      // Logika pemisahan: mencocokkan teks yang terdeteksi dengan nama produk
       const scannedText = (recognizedText || "").toLowerCase().trim();
-      
+
       const exactMatches = [];
       const recommendations = [];
 
-      uniqueProducts.forEach(product => {
+      uniqueProducts.forEach((product) => {
         const productName = (product.product_name || "").toLowerCase();
-        
-        // Jika nama produk mengandung teks yang dipindai, masuk ke exact match
+
         if (scannedText && productName.includes(scannedText)) {
           exactMatches.push(product);
         } else {
@@ -148,26 +144,23 @@ function CameraSearchScreen({ navigation }) {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        err.message ||
-        "Gagal mencari produk, coba lagi"
+          err.message ||
+          "Gagal mencari produk, coba lagi"
       );
     } finally {
       setIsSearching(false);
     }
   };
 
-  // Hapus gambar dan hasil pencarian
   const removeImage = () => {
     setImageUri(null);
     resetResult();
   };
 
-  // Periksa apakah teks berhasil dikenali
   const isTextUnreadable =
     recognizedText &&
     String(recognizedText).trim().length === 0;
 
-  // Render komponen kartu produk yang dapat digunakan ulang
   const renderProductCard = (item) => (
     <Pressable
       key={String(item.id)}
@@ -194,7 +187,6 @@ function CameraSearchScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* HEADER */}
       <View style={styles.headerContainer}>
         <Text style={styles.headerTitle}>Pemindai Parfum</Text>
         <Pressable onPress={() => navigation.goBack()} style={styles.closeButton}>
@@ -202,16 +194,21 @@ function CameraSearchScreen({ navigation }) {
         </Pressable>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.listContent}>
-        <View style={styles.topSection}>
-          {/* AREA PREVIEW GAMBAR */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: Math.max(insets.bottom + 24, 40) },
+        ]}
+      >
+        <View style={[styles.topSection, { maxWidth: contentMaxWidth }]}>
           <View style={styles.imageBoxWrapper}>
-            <View style={styles.imageBox}>
+            <View style={[styles.imageBox, { height: previewHeight }]}>
               {imageUri ? (
                 <>
                   <Image
                     source={{ uri: imageUri }}
-                    style={styles.previewImage}
+                    style={[styles.previewImage, { height: previewHeight }]}
                     contentFit="contain"
                     transition={0}
                     cachePolicy="none"
@@ -234,7 +231,6 @@ function CameraSearchScreen({ navigation }) {
             </View>
           </View>
 
-          {/* TOMBOL KAMERA DAN GALERI */}
           <View style={styles.buttonRow}>
             <Pressable style={styles.actionButton} onPress={pickFromCamera}>
               <Ionicons name="camera-outline" size={20} color={COLORS.text} />
@@ -247,7 +243,6 @@ function CameraSearchScreen({ navigation }) {
             </Pressable>
           </View>
 
-          {/* TOMBOL PINDAI */}
           {imageUri && (
             <Pressable
               style={[styles.searchButton, isSearching && styles.searchButtonDisabled]}
@@ -265,7 +260,6 @@ function CameraSearchScreen({ navigation }) {
             </Pressable>
           )}
 
-          {/* HASIL DETEKSI TEKS */}
           {recognizedText && !isTextUnreadable && (
             <View style={styles.infoBanner}>
               <Ionicons name="text-outline" size={16} color={COLORS.textMuted} />
@@ -275,7 +269,6 @@ function CameraSearchScreen({ navigation }) {
             </View>
           )}
 
-          {/* PESAN ERROR */}
           {error ? (
             <View style={styles.errorBanner}>
               <Ionicons name="alert-circle-outline" size={16} color={COLORS.primary} />
@@ -283,7 +276,6 @@ function CameraSearchScreen({ navigation }) {
             </View>
           ) : null}
 
-          {/* JIKA TEKS TIDAK TERBACA */}
           {isTextUnreadable && (
             <View style={styles.unreadableBox}>
               <Ionicons name="scan-outline" size={32} color={COLORS.primary} />
@@ -294,7 +286,6 @@ function CameraSearchScreen({ navigation }) {
             </View>
           )}
 
-          {/* JIKA TEKS TERDETEKSI TAPI TIDAK ADA PRODUK (EXACT ATAUPUN REKOMENDASI) */}
           {recognizedText && exactMatchProducts.length === 0 && recommendedProducts.length === 0 && !error && !isTextUnreadable && (
             <View style={styles.noResultBox}>
               <Ionicons name="search-outline" size={32} color={COLORS.border} />
@@ -304,7 +295,6 @@ function CameraSearchScreen({ navigation }) {
             </View>
           )}
 
-          {/* KELOMPOK PRODUK TEPAT (EXACT MATCH) */}
           {exactMatchProducts.length > 0 && (
             <>
               <Text style={styles.sectionTitle}>Produk Tersebut</Text>
@@ -315,7 +305,6 @@ function CameraSearchScreen({ navigation }) {
             </>
           )}
 
-          {/* KELOMPOK REKOMENDASI (TIDAK EXACT MATCH) */}
           {recommendedProducts.length > 0 && (
             <>
               <Text style={styles.sectionTitle}>Produk Rekomendasi Terkait ({recommendedProducts.length})</Text>
@@ -325,7 +314,6 @@ function CameraSearchScreen({ navigation }) {
               {recommendedProducts.map(renderProductCard)}
             </>
           )}
-
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -337,11 +325,11 @@ const styles = StyleSheet.create({
   headerContainer: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: COLORS.border, backgroundColor: COLORS.surface },
   headerTitle: { color: COLORS.text, fontSize: 18, fontWeight: "700" },
   closeButton: { padding: 4, marginRight: -4 },
-  listContent: { paddingHorizontal: 20, paddingBottom: 40 },
-  topSection: { paddingTop: 20, paddingBottom: 8 },
+  listContent: { paddingHorizontal: 20, alignItems: "center" },
+  topSection: { width: "100%", paddingTop: 20, paddingBottom: 8 },
   imageBoxWrapper: { shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 4 },
-  imageBox: { width: "100%", height: 260, backgroundColor: COLORS.surface, borderRadius: 16, overflow: "hidden" },
-  previewImage: { width: "100%", height: 260, backgroundColor: "#FFFFFF" },
+  imageBox: { width: "100%", backgroundColor: COLORS.surface, borderRadius: 16, overflow: "hidden" },
+  previewImage: { width: "100%", backgroundColor: "#FFFFFF" },
   emptyPlaceholder: { flex: 1, alignItems: "center", justifyContent: "center", padding: 20 },
   emptyPlaceholderText: { color: COLORS.textMuted, fontSize: 13, textAlign: "center", marginTop: 12, lineHeight: 20 },
   removeImageBtn: { position: "absolute", top: 12, right: 12, backgroundColor: "rgba(0,0,0,0.6)", width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },

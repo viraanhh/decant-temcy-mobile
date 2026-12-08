@@ -14,7 +14,9 @@ import {
   Linking,
   Modal,
   Animated,
+  useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../constants/colors";
@@ -41,17 +43,18 @@ const DELIVERY_LABEL = {
 };
 
 export default function OrderDetailScreen({ route, navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const contentMaxWidth = Math.min(width - 32, 620);
+
   const { orderId } = route.params;
 
   const [order, setOrder] = useState(null);
   const [tracking, setTracking] = useState(null);
   const [error, setError] = useState("");
-
-  // State untuk Custom Toast Alert
   const [toastVisible, setToastVisible] = useState(false);
   const fadeAnim = useRef(new Animated.Value(0)).current;
-
-  // Status ulasan per produk
   const [reviewState, setReviewState] = useState({});
 
   const loadReviewState = useCallback(async (o) => {
@@ -116,7 +119,6 @@ export default function OrderDetailScreen({ route, navigation }) {
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelError, setCancelError] = useState("");
 
-  // Fungsi Custom Toast Alert yang otomatis hilang
   const showToast = () => {
     setToastVisible(true);
 
@@ -146,9 +148,7 @@ export default function OrderDetailScreen({ route, navigation }) {
 
     try {
       await cancelOrder(orderId);
-
       const fresh = await getOrderById(orderId);
-
       setOrder(fresh);
       setShowCancel(false);
     } catch (err) {
@@ -169,10 +169,7 @@ export default function OrderDetailScreen({ route, navigation }) {
           size={48}
           color={COLORS.textMuted}
         />
-
-        <Text style={styles.errorText}>
-          {error}
-        </Text>
+        <Text style={styles.errorText}>{error}</Text>
       </View>
     );
   }
@@ -184,7 +181,6 @@ export default function OrderDetailScreen({ route, navigation }) {
           color={COLORS.primary}
           size="large"
         />
-
         <Text style={styles.loadingText}>
           Memuat pesanan...
         </Text>
@@ -193,9 +189,7 @@ export default function OrderDetailScreen({ route, navigation }) {
   }
 
   const status = getOrderStatusLabel(order);
-  const statusColor =
-    COLORS[status.color] || COLORS.textMuted;
-
+  const statusColor = COLORS[status.color] || COLORS.textMuted;
   const isPickup = order.deliveryMethod === "pickup";
 
   const shippingLabel = isPickup
@@ -207,539 +201,428 @@ export default function OrderDetailScreen({ route, navigation }) {
       }`.trim();
 
   const subtotal = order.items.reduce(
-    (sum, item) =>
-      sum + item.price * item.quantity,
+    (sum, item) => sum + item.price * item.quantity,
     0
   );
 
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: COLORS.background,
-      }}
-    >
+    <View style={{ flex: 1, backgroundColor: COLORS.background }}>
       <ScrollView
         keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 24, 40) },
+        ]}
       >
-        {/* 1. KARTU HEADER & STATUS */}
-        <View style={styles.card}>
-          <View style={styles.headerRow}>
-            <View>
-              <Text style={styles.orderLabel}>
-                Nomor Pesanan
-              </Text>
+        <View style={[styles.innerWrapper, { maxWidth: contentMaxWidth }]}>
+          <View style={styles.card}>
+            <View style={styles.headerRow}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={styles.orderLabel}>Nomor Pesanan</Text>
+                <Text
+                  style={[styles.orderNumber, isSmallScreen && { fontSize: 16 }]}
+                  numberOfLines={1}
+                >
+                  {order.orderNumber}
+                </Text>
+              </View>
 
-              <Text style={styles.orderNumber}>
-                {order.orderNumber}
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.statusBadge,
-                {
-                  backgroundColor: `${statusColor}15`,
-                },
-              ]}
-            >
-              <Text
+              <View
                 style={[
-                  styles.statusBadgeText,
-                  { color: statusColor },
+                  styles.statusBadge,
+                  { backgroundColor: `${statusColor}15` },
                 ]}
               >
-                {status.text}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.dateRow}>
-            <Ionicons
-              name="calendar-outline"
-              size={16}
-              color={COLORS.textMuted}
-            />
-
-            <Text style={styles.dateText}>
-              {new Date(
-                order.createdAt
-              ).toLocaleString("id-ID", {
-                dateStyle: "long",
-                timeStyle: "short",
-              })}
-            </Text>
-          </View>
-        </View>
-
-        {/* 2. KARTU PENERIMAAN / ALAMAT */}
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Ionicons
-              name={isPickup ? "storefront" : "location"}
-              size={22}
-              color={COLORS.primary}
-            />
-
-            <Text style={styles.sectionTitle}>
-              {DELIVERY_LABEL[order.deliveryMethod] ||
-                order.deliveryMethod}
-            </Text>
-          </View>
-
-          {isPickup ? (
-            <View style={styles.infoBlock}>
-              <Text style={styles.textBold16}>
-                {order.pickupStore?.name ||
-                  "Store pickup"}
-              </Text>
-
-              <Text style={styles.textRegular}>
-                {order.pickupStore
-                  ? `${order.pickupStore.address}, ${order.pickupStore.city}`
-                  : order.shippingAddress}
-              </Text>
-
-              {!!order.pickupStore?.phone && (
-                <View style={styles.iconTextRow}>
-                  <Ionicons
-                    name="call-outline"
-                    size={16}
-                    color={COLORS.textMuted}
-                  />
-
-                  <Text style={styles.textRegular}>
-                    {order.pickupStore.phone}
-                  </Text>
-                </View>
-              )}
-
-              {!!order.pickupStore?.maps_url && (
-                <Pressable
-                  style={styles.mapsButton}
-                  onPress={() =>
-                    Linking.openURL(
-                      order.pickupStore.maps_url
-                    ).catch(() => {})
-                  }
+                <Text
+                  style={[
+                    styles.statusBadgeText,
+                    { color: statusColor },
+                  ]}
                 >
-                  <Ionicons
-                    name="map-outline"
-                    size={18}
-                    color="#fff"
-                  />
-
-                  <Text style={styles.mapsButtonText}>
-                    Buka di Google Maps
-                  </Text>
-                </Pressable>
-              )}
-
-              <View style={styles.hintBox}>
-                <Ionicons
-                  name="information-circle"
-                  size={20}
-                  color={COLORS.primary}
-                />
-
-                <Text style={styles.pickupHint}>
-                  {order.status === "shipped"
-                    ? "Pesananmu sudah siap diambil. Tunjukkan nomor pesanan ini ke staf toko."
-                    : "Hubungi admin toko untuk konfirmasi waktu pengambilan pesananmu."}
+                  {status.text}
                 </Text>
               </View>
             </View>
-          ) : (
-            <View style={styles.infoBlock}>
-              <Text style={styles.textBold16}>
-                {order.shippingName}
-              </Text>
 
-              <Text style={styles.textRegular}>
-                {order.shippingPhone}
+            <View style={styles.dateRow}>
+              <Ionicons
+                name="calendar-outline"
+                size={16}
+                color={COLORS.textMuted}
+              />
+              <Text style={styles.dateText}>
+                {new Date(order.createdAt).toLocaleString("id-ID", {
+                  dateStyle: "long",
+                  timeStyle: "short",
+                })}
               </Text>
+            </View>
+          </View>
 
+          <View style={styles.card}>
+            <View style={styles.sectionHeader}>
+              <Ionicons
+                name={isPickup ? "storefront" : "location"}
+                size={22}
+                color={COLORS.primary}
+              />
+              <Text style={styles.sectionTitle}>
+                {DELIVERY_LABEL[order.deliveryMethod] || order.deliveryMethod}
+              </Text>
+            </View>
+
+            {isPickup ? (
+              <View style={styles.infoBlock}>
+                <Text style={styles.textBold16}>
+                  {order.pickupStore?.name || "Store pickup"}
+                </Text>
+
+                <Text style={styles.textRegular}>
+                  {order.pickupStore
+                    ? `${order.pickupStore.address}, ${order.pickupStore.city}`
+                    : order.shippingAddress}
+                </Text>
+
+                {!!order.pickupStore?.phone && (
+                  <View style={styles.iconTextRow}>
+                    <Ionicons
+                      name="call-outline"
+                      size={16}
+                      color={COLORS.textMuted}
+                    />
+                    <Text style={styles.textRegular}>
+                      {order.pickupStore.phone}
+                    </Text>
+                  </View>
+                )}
+
+                {!!order.pickupStore?.maps_url && (
+                  <Pressable
+                    style={styles.mapsButton}
+                    onPress={() =>
+                      Linking.openURL(order.pickupStore.maps_url).catch(() => {})
+                    }
+                  >
+                    <Ionicons name="map-outline" size={18} color="#fff" />
+                    <Text style={styles.mapsButtonText}>
+                      Buka di Google Maps
+                    </Text>
+                  </Pressable>
+                )}
+
+                <View style={styles.hintBox}>
+                  <Ionicons
+                    name="information-circle"
+                    size={20}
+                    color={COLORS.primary}
+                  />
+                  <Text style={styles.pickupHint}>
+                    {order.status === "shipped"
+                      ? "Pesananmu sudah siap diambil. Tunjukkan nomor pesanan ini ke staf toko."
+                      : "Hubungi admin toko untuk konfirmasi waktu pengambilan pesananmu."}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.infoBlock}>
+                <Text style={styles.textBold16}>{order.shippingName}</Text>
+                <Text style={styles.textRegular}>{order.shippingPhone}</Text>
+                <Text
+                  style={[
+                    styles.textRegular,
+                    { marginTop: 6, lineHeight: 22 },
+                  ]}
+                >
+                  {order.shippingAddress}, {order.shippingCity}
+                </Text>
+              </View>
+            )}
+
+            {!!order.shippingNotes && (
+              <View style={styles.notesBox}>
+                <Text style={styles.notesTitle}>Catatan Pembeli:</Text>
+                <Text style={styles.textRegular}>{order.shippingNotes}</Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.sectionHeader}>
+              <Ionicons name="cube" size={22} color={COLORS.primary} />
+              <Text style={styles.sectionTitle}>Detail Pengiriman</Text>
+            </View>
+
+            <View style={styles.rowBetween}>
+              <Text style={styles.textMuted}>Kurir</Text>
               <Text
-                style={[
-                  styles.textRegular,
-                  {
-                    marginTop: 6,
-                    lineHeight: 22,
-                  },
-                ]}
+                style={[styles.textBold14, { flexShrink: 1, textAlign: "right" }]}
+                numberOfLines={2}
               >
-                {order.shippingAddress},{" "}
-                {order.shippingCity}
+                {shippingLabel}
               </Text>
             </View>
-          )}
 
-          {!!order.shippingNotes && (
-            <View style={styles.notesBox}>
-              <Text style={styles.notesTitle}>
-                Catatan Pembeli:
-              </Text>
+            {tracking && (
+              <View style={styles.trackingBox}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.textMuted}>Status Kurir</Text>
+                  <Text
+                    style={[
+                      styles.textBold14,
+                      { color: COLORS.primary, flexShrink: 1, textAlign: "right" },
+                    ]}
+                  >
+                    {tracking.status}
+                  </Text>
+                </View>
 
-              <Text style={styles.textRegular}>
-                {order.shippingNotes}
+                {!!tracking.tracking_number && (
+                  <Pressable
+                    style={styles.rowBetween}
+                    onPress={() => handleCopyResi(tracking.tracking_number)}
+                  >
+                    <Text style={[styles.textMuted, { flexShrink: 1, paddingRight: 8 }]}>
+                      No. Resi (Ketuk salin)
+                    </Text>
+
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.textBold14,
+                          { color: COLORS.primary },
+                        ]}
+                      >
+                        {tracking.tracking_number}
+                      </Text>
+
+                      <Ionicons
+                        name="copy-outline"
+                        size={14}
+                        color={COLORS.primary}
+                      />
+                    </View>
+                  </Pressable>
+                )}
+
+                {!!tracking.description && (
+                  <Text style={styles.trackingDesc}>
+                    {tracking.description}
+                  </Text>
+                )}
+
+                {!!tracking.location && (
+                  <View style={styles.iconTextRow}>
+                    <Ionicons
+                      name="location-outline"
+                      size={16}
+                      color={COLORS.textMuted}
+                    />
+                    <Text style={[styles.textMuted, { flex: 1 }]}>
+                      {tracking.location}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.sectionHeader}>
+              <Ionicons name="receipt" size={22} color={COLORS.primary} />
+              <Text style={styles.sectionTitle}>Rincian Pesanan</Text>
+            </View>
+
+            {order.items.map((item, index) => (
+              <View
+                key={`${item.productId}-${item.sizeMl}-${index}`}
+                style={styles.productItem}
+              >
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={styles.textBold14} numberOfLines={2}>
+                    {item.productName}
+                  </Text>
+
+                  <Text style={styles.productVariant}>
+                    {item.sizeMl}ml × {item.quantity}
+                  </Text>
+
+                  {order.status === "delivered" &&
+                    (reviewState[item.productId]?.has_reviewed ? (
+                      <Text style={styles.reviewDone}>✓ Sudah diulas</Text>
+                    ) : (
+                      <Pressable
+                        style={styles.reviewButton}
+                        onPress={() =>
+                          navigation.navigate("WriteReview", {
+                            productId: item.productId,
+                            productName: item.productName,
+                          })
+                        }
+                      >
+                        <Ionicons
+                          name="star"
+                          size={14}
+                          color={COLORS.primary}
+                        />
+                        <Text style={styles.reviewButtonText}>
+                          Tulis Ulasan
+                        </Text>
+                      </Pressable>
+                    ))}
+                </View>
+
+                <Text style={[styles.textBold14, { flexShrink: 0 }]}>
+                  {formatRupiah(item.price * item.quantity)}
+                </Text>
+              </View>
+            ))}
+
+            <View style={styles.divider} />
+
+            <View style={styles.summaryRow}>
+              <Text style={styles.textRegular}>Total Harga Produk</Text>
+              <Text style={styles.textBold14}>{formatRupiah(subtotal)}</Text>
+            </View>
+
+            <View style={styles.summaryRow}>
+              <Text style={styles.textRegular}>Ongkos Kirim</Text>
+              <Text style={styles.textBold14}>
+                {order.shippingCost > 0
+                  ? formatRupiah(order.shippingCost)
+                  : "Gratis"}
               </Text>
             </View>
-          )}
-        </View>
 
-        {/* 3. KARTU PENGIRIMAN & LACAK RESI */}
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Ionicons
-              name="cube"
-              size={22}
-              color={COLORS.primary}
-            />
-
-            <Text style={styles.sectionTitle}>
-              Detail Pengiriman
-            </Text>
-          </View>
-
-          <View style={styles.rowBetween}>
-            <Text style={styles.textMuted}>
-              Kurir
-            </Text>
-
-            <Text style={styles.textBold14}>
-              {shippingLabel}
-            </Text>
-          </View>
-
-          {tracking && (
-            <View style={styles.trackingBox}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.textMuted}>
-                  Status Kurir
+            {order.discountAmount > 0 && (
+              <View style={styles.summaryRow}>
+                <Text style={[styles.textRegular, { flexShrink: 1, paddingRight: 8 }]}>
+                  Diskon {order.voucherCode ? `(${order.voucherCode})` : ""}
                 </Text>
 
                 <Text
                   style={[
                     styles.textBold14,
-                    { color: COLORS.primary },
+                    { color: COLORS.success, flexShrink: 0 },
                   ]}
                 >
-                  {tracking.status}
+                  -{formatRupiah(order.discountAmount)}
                 </Text>
               </View>
+            )}
 
-              {!!tracking.tracking_number && (
-                <Pressable
-                  style={styles.rowBetween}
-                  onPress={() =>
-                    handleCopyResi(
-                      tracking.tracking_number
-                    )
-                  }
-                >
-                  <Text style={styles.textMuted}>
-                    No. Resi (Ketuk untuk salin)
-                  </Text>
-
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.textBold14,
-                        { color: COLORS.primary },
-                      ]}
-                    >
-                      {tracking.tracking_number}
-                    </Text>
-
-                    <Ionicons
-                      name="copy-outline"
-                      size={14}
-                      color={COLORS.primary}
-                    />
-                  </View>
-                </Pressable>
-              )}
-
-              {!!tracking.description && (
-                <Text style={styles.trackingDesc}>
-                  {tracking.description}
-                </Text>
-              )}
-
-              {!!tracking.location && (
-                <View style={styles.iconTextRow}>
-                  <Ionicons
-                    name="location-outline"
-                    size={16}
-                    color={COLORS.textMuted}
-                  />
-
-                  <Text style={styles.textMuted}>
-                    {tracking.location}
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
-        </View>
-
-        {/* 4. KARTU RINCIAN PRODUK & PEMBAYARAN */}
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Ionicons
-              name="receipt"
-              size={22}
-              color={COLORS.primary}
-            />
-
-            <Text style={styles.sectionTitle}>
-              Rincian Pesanan
-            </Text>
-          </View>
-
-          {order.items.map((item, index) => (
-            <View
-              key={`${item.productId}-${item.sizeMl}-${index}`}
-              style={styles.productItem}
-            >
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={styles.textBold14}
-                  numberOfLines={2}
-                >
-                  {item.productName}
-                </Text>
-
-                <Text style={styles.productVariant}>
-                  {item.sizeMl}ml × {item.quantity}
-                </Text>
-
-                {order.status === "delivered" &&
-                  (reviewState[item.productId]
-                    ?.has_reviewed ? (
-                    <Text style={styles.reviewDone}>
-                      ✓ Sudah diulas
-                    </Text>
-                  ) : (
-                    <Pressable
-                      style={styles.reviewButton}
-                      onPress={() =>
-                        navigation.navigate(
-                          "WriteReview",
-                          {
-                            productId: item.productId,
-                            productName: item.productName,
-                          }
-                        )
-                      }
-                    >
-                      <Ionicons
-                        name="star"
-                        size={14}
-                        color={COLORS.primary}
-                      />
-
-                      <Text
-                        style={styles.reviewButtonText}
-                      >
-                        Tulis Ulasan
-                      </Text>
-                    </Pressable>
-                  ))}
-              </View>
-
-              <Text style={styles.textBold14}>
-                {formatRupiah(
-                  item.price * item.quantity
-                )}
+            <View style={styles.totalBox}>
+              <Text style={styles.totalLabel}>Total Belanja</Text>
+              <Text style={[styles.totalValue, isSmallScreen && { fontSize: 16 }]}>
+                {formatRupiah(order.total)}
               </Text>
             </View>
-          ))}
-
-          <View style={styles.divider} />
-
-          <View style={styles.summaryRow}>
-            <Text style={styles.textRegular}>
-              Total Harga Produk
-            </Text>
-
-            <Text style={styles.textBold14}>
-              {formatRupiah(subtotal)}
-            </Text>
           </View>
 
-          <View style={styles.summaryRow}>
-            <Text style={styles.textRegular}>
-              Ongkos Kirim
-            </Text>
-
-            <Text style={styles.textBold14}>
-              {order.shippingCost > 0
-                ? formatRupiah(order.shippingCost)
-                : "Gratis"}
-            </Text>
-          </View>
-
-          {order.discountAmount > 0 && (
-            <View style={styles.summaryRow}>
-              <Text style={styles.textRegular}>
-                Diskon{" "}
-                {order.voucherCode
-                  ? `(${order.voucherCode})`
-                  : ""}
-              </Text>
-
-              <Text
-                style={[
-                  styles.textBold14,
-                  { color: COLORS.success },
-                ]}
+          {order.status === "pending" && (
+            <View style={{ gap: 12 }}>
+              <Pressable
+                style={styles.payButton}
+                onPress={() =>
+                  navigation.navigate("Payment", {
+                    orderId,
+                    fromOrder: true,
+                  })
+                }
               >
-                -{formatRupiah(order.discountAmount)}
-              </Text>
+                <Ionicons
+                  name="qr-code-outline"
+                  size={18}
+                  color={COLORS.onPrimary}
+                />
+                <Text style={styles.payButtonText}>
+                  Lanjutkan Pembayaran
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={styles.cancelButton}
+                onPress={() => {
+                  setCancelError("");
+                  setShowCancel(true);
+                }}
+              >
+                <Text style={styles.cancelButtonText}>
+                  Batalkan Pesanan
+                </Text>
+              </Pressable>
             </View>
           )}
 
-          <View style={styles.totalBox}>
-            <Text style={styles.totalLabel}>
-              Total Belanja
-            </Text>
+          <Modal
+            visible={showCancel}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setShowCancel(false)}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalCard}>
+                <View style={styles.modalIcon}>
+                  <Ionicons
+                    name="close-circle-outline"
+                    size={32}
+                    color="#ef4444"
+                  />
+                </View>
 
-            <Text style={styles.totalValue}>
-              {formatRupiah(order.total)}
-            </Text>
-          </View>
-        </View>
+                <Text style={styles.modalTitle}>Batalkan pesanan?</Text>
 
-        {/* 5. TOMBOL AKSI PADA PESANAN PENDING */}
-        {order.status === "pending" && (
-          <View style={{ gap: 12 }}>
-            <Pressable
-              style={styles.payButton}
-              onPress={() =>
-                navigation.navigate("Payment", {
-                  orderId,
-                  fromOrder: true,
-                })
-              }
-            >
-              <Ionicons
-                name="qr-code-outline"
-                size={18}
-                color={COLORS.onPrimary}
-              />
-
-              <Text style={styles.payButtonText}>
-                Lanjutkan Pembayaran
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.cancelButton}
-              onPress={() => {
-                setCancelError("");
-                setShowCancel(true);
-              }}
-            >
-              <Text style={styles.cancelButtonText}>
-                Batalkan Pesanan
-              </Text>
-            </Pressable>
-          </View>
-        )}
-
-        {/* MODAL BATAL PESANAN */}
-        <Modal
-          visible={showCancel}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowCancel(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
-              <View style={styles.modalIcon}>
-                <Ionicons
-                  name="close-circle-outline"
-                  size={32}
-                  color="#ef4444"
-                />
-              </View>
-
-              <Text style={styles.modalTitle}>
-                Batalkan pesanan?
-              </Text>
-
-              <Text style={styles.modalText}>
-                Pesanan {order.orderNumber} akan dibatalkan
-                dan tidak bisa dikembalikan. Stok produk
-                dikembalikan otomatis.
-              </Text>
-
-              {!!cancelError && (
-                <Text style={styles.modalError}>
-                  {cancelError}
+                <Text style={styles.modalText}>
+                  Pesanan {order.orderNumber} akan dibatalkan dan tidak bisa
+                  dikembalikan. Stok produk dikembalikan otomatis.
                 </Text>
-              )}
 
-              <View style={styles.modalActions}>
-                <Pressable
-                  style={[
-                    styles.modalButton,
-                    styles.modalCancel,
-                  ]}
-                  onPress={() => setShowCancel(false)}
-                  disabled={isCancelling}
-                >
-                  <Text style={styles.modalCancelText}>
-                    Kembali
-                  </Text>
-                </Pressable>
+                {!!cancelError && (
+                  <Text style={styles.modalError}>{cancelError}</Text>
+                )}
 
-                <Pressable
-                  style={[
-                    styles.modalButton,
-                    styles.modalConfirm,
-                  ]}
-                  onPress={handleCancel}
-                  disabled={isCancelling}
-                >
-                  {isCancelling ? (
-                    <ActivityIndicator
-                      size="small"
-                      color="#fff"
-                    />
-                  ) : (
-                    <Text
-                      style={styles.modalConfirmText}
-                    >
-                      Ya, Batalkan
-                    </Text>
-                  )}
-                </Pressable>
+                <View style={styles.modalActions}>
+                  <Pressable
+                    style={[styles.modalButton, styles.modalCancel]}
+                    onPress={() => setShowCancel(false)}
+                    disabled={isCancelling}
+                  >
+                    <Text style={styles.modalCancelText}>Kembali</Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={[styles.modalButton, styles.modalConfirm]}
+                    onPress={handleCancel}
+                    disabled={isCancelling}
+                  >
+                    {isCancelling ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Text style={styles.modalConfirmText}>
+                        Ya, Batalkan
+                      </Text>
+                    )}
+                  </Pressable>
+                </View>
               </View>
             </View>
-          </View>
-        </Modal>
+          </Modal>
 
-        {/* 6. TOMBOL KONTAK ADMIN */}
-        <ContactAdminButton
-          orderCode={order.orderNumber}
-        />
+          <ContactAdminButton orderCode={order.orderNumber} />
+        </View>
       </ScrollView>
 
-      {/* CUSTOM TOAST / POPUP ALERT BERHASIL DISALIN */}
       {toastVisible && (
         <Animated.View
           style={[
             styles.toastContainer,
-            { opacity: fadeAnim },
+            { bottom: Math.max(insets.bottom + 20, 40), opacity: fadeAnim },
           ]}
         >
           <View style={styles.toastContent}>
@@ -748,7 +631,6 @@ export default function OrderDetailScreen({ route, navigation }) {
               size={20}
               color="#10b981"
             />
-
             <Text style={styles.toastText}>
               Nomor resi berhasil disalin!
             </Text>
@@ -769,8 +651,11 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
+    alignItems: "center",
+  },
+  innerWrapper: {
+    width: "100%",
     gap: 16,
-    paddingBottom: 40,
   },
   errorText: {
     color: COLORS.textMuted,
@@ -791,10 +676,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 2,
@@ -818,6 +700,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 6,
+    flexShrink: 0,
   },
   statusBadgeText: {
     fontSize: 13,
@@ -877,6 +760,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 8,
+    gap: 8,
   },
   mapsButton: {
     flexDirection: "row",
@@ -985,16 +869,19 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 10,
     marginTop: 10,
+    gap: 8,
   },
   totalLabel: {
     color: COLORS.text,
     fontSize: 16,
     fontWeight: "700",
+    flexShrink: 1,
   },
   totalValue: {
     color: COLORS.primary,
     fontSize: 18,
     fontWeight: "800",
+    flexShrink: 0,
   },
   payButton: {
     flexDirection: "row",
@@ -1095,13 +982,10 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontSize: 14,
   },
-
-  // STYLING CUSTOM TOAST NOTIFICATION
   toastContainer: {
     position: "absolute",
-    bottom: 40,
-    left: 0,
-    right: 0,
+    left: 16,
+    right: 16,
     alignItems: "center",
     zIndex: 999,
   },
@@ -1115,10 +999,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.1)",
     shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 6,
     elevation: 6,

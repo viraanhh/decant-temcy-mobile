@@ -1,6 +1,18 @@
 import { useState, useCallback } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, StatusBar, Platform, Modal, RefreshControl } from "react-native";
+import {
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  StatusBar,
+  Platform,
+  Modal,
+  RefreshControl,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
@@ -44,12 +56,17 @@ const STATUS_COLORS = {
   processing: "#3B82F6",
   shipped: "#8B5CF6",
   delivered: "#10B981",
-  cancelled: "#EF4444", 
+  cancelled: "#EF4444",
 };
 
 const FETCH_LIMIT = 500;
 
 export default function AdminOrderListScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const modalMaxWidth = Math.min(width - 32, 380);
+
   const [orders, setOrders] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [timeFilter, setTimeFilter] = useState("all");
@@ -59,8 +76,12 @@ export default function AdminOrderListScreen({ navigation }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const insets = useSafeAreaInsets();
-  const safeTopPadding = insets.top > 0 ? insets.top : (Platform.OS === "android" ? StatusBar.currentHeight : 44);
+  const safeTopPadding =
+    insets.top > 0
+      ? insets.top
+      : Platform.OS === "android"
+      ? StatusBar.currentHeight || 24
+      : 44;
 
   const loadOrders = async (status = statusFilter) => {
     setIsLoading(true);
@@ -116,23 +137,29 @@ export default function AdminOrderListScreen({ navigation }) {
 
   return (
     <View style={[styles.container, { paddingTop: safeTopPadding }]}>
-      {/* HEADER UTAMA */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Kelola Pesanan</Text>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={[styles.title, isSmallScreen && { fontSize: 19 }]} numberOfLines={1}>
+            Kelola Pesanan
+          </Text>
           <Text style={styles.subtitle}>{filteredOrdersByTime.length} pesanan ditemukan</Text>
         </View>
-        <Pressable 
-          style={({ pressed }) => [styles.timeFilterButton, pressed && { opacity: 0.8 }]} 
+        <Pressable
+          style={({ pressed }) => [
+            styles.timeFilterButton,
+            { maxWidth: width * 0.44 },
+            pressed && { opacity: 0.8 },
+          ]}
           onPress={() => setTimeModalVisible(true)}
         >
           <Ionicons name="calendar-outline" size={14} color={COLORS.primary} />
-          <Text style={styles.timeFilterButtonText} numberOfLines={1}>{activeTimeLabel}</Text>
+          <Text style={styles.timeFilterButtonText} numberOfLines={1}>
+            {activeTimeLabel}
+          </Text>
           <Ionicons name="chevron-down" size={12} color={COLORS.textMuted} />
         </Pressable>
       </View>
 
-      {/* FILTER TABS STATUS (HORIZONTAL) */}
       <View style={{ height: 50, marginBottom: 4 }}>
         <FlatList
           horizontal
@@ -143,21 +170,23 @@ export default function AdminOrderListScreen({ navigation }) {
           contentContainerStyle={{ gap: 8, paddingHorizontal: SPACING.lg, alignItems: "center" }}
           renderItem={({ item }) => {
             const isActive = statusFilter === item.value;
-            const themeColor = item.value === "" ? COLORS.primary : (STATUS_COLORS[item.value] || COLORS.primary);
-            
+            const themeColor = item.value === "" ? COLORS.primary : STATUS_COLORS[item.value] || COLORS.primary;
+
             return (
               <Pressable
                 style={[
-                  styles.filterChip, 
-                  isActive && { borderColor: themeColor, backgroundColor: `${themeColor}15` }
+                  styles.filterChip,
+                  isActive && { borderColor: themeColor, backgroundColor: `${themeColor}15` },
                 ]}
                 onPress={() => setStatusFilter(item.value)}
               >
                 <Ionicons name={item.icon} size={14} color={isActive ? themeColor : COLORS.textMuted} />
-                <Text style={[
-                  styles.filterChipText, 
-                  isActive && { color: themeColor, fontWeight: "750" }
-                ]}>
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    isActive && { color: themeColor, fontWeight: "750" },
+                  ]}
+                >
                   {item.label}
                 </Text>
               </Pressable>
@@ -166,7 +195,6 @@ export default function AdminOrderListScreen({ navigation }) {
         />
       </View>
 
-      {/* KONTEN UTAMA */}
       {isLoading ? (
         <View style={styles.centerBox}>
           <ActivityIndicator color={COLORS.primary} size="large" />
@@ -175,7 +203,12 @@ export default function AdminOrderListScreen({ navigation }) {
         <FlatList
           data={filteredOrdersByTime}
           keyExtractor={(item) => String(item.order_id)}
-          contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.md, flexGrow: 1, paddingBottom: 90 }}
+          contentContainerStyle={{
+            padding: SPACING.lg,
+            gap: SPACING.md,
+            flexGrow: 1,
+            paddingBottom: Math.max(insets.bottom + 76, 90),
+          }}
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
@@ -191,27 +224,28 @@ export default function AdminOrderListScreen({ navigation }) {
             const isPickup = item.delivery_method === "pickup";
             const storeName = isPickup ? (item.shipping_address || "").match(/^Pickup di (.+?)\s+[—-]\s/)?.[1] : null;
 
-            const statusLabel = isPickup && item.status === "shipped" 
-              ? "Siap Diambil" 
-              : (STATUS_TABS.find((s) => s.value === item.status)?.label || item.status);
+            const statusLabel =
+              isPickup && item.status === "shipped"
+                ? "Siap Diambil"
+                : STATUS_TABS.find((s) => s.value === item.status)?.label || item.status;
 
             const statusColor = STATUS_COLORS[item.status] || COLORS.textMuted;
 
             return (
-              <Pressable 
-                style={({ pressed }) => [styles.card, pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }]} 
+              <Pressable
+                style={({ pressed }) => [styles.card, pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }]}
                 onPress={() => navigation.navigate("AdminOrderDetail", { order: item })}
               >
                 <View style={styles.cardTopRow}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1, paddingRight: 8 }}>
                     <Ionicons name="receipt-outline" size={16} color={COLORS.primary} />
-                    <Text style={styles.orderCode}>{item.order_code}</Text>
+                    <Text style={styles.orderCode} numberOfLines={1}>
+                      {item.order_code}
+                    </Text>
                   </View>
                   <View style={[styles.statusBadge, { backgroundColor: `${statusColor}18` }]}>
                     <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-                    <Text style={[styles.statusBadgeText, { color: statusColor }]}>
-                      {statusLabel}
-                    </Text>
+                    <Text style={[styles.statusBadgeText, { color: statusColor }]}>{statusLabel}</Text>
                   </View>
                 </View>
 
@@ -229,7 +263,7 @@ export default function AdminOrderListScreen({ navigation }) {
                   </View>
                   <Text style={styles.total}>{formatRupiah(item.total_price)}</Text>
                 </View>
-                
+
                 {isPickup && (
                   <View style={styles.pickupRow}>
                     <Ionicons name="storefront-outline" size={13} color="#10B981" />
@@ -244,10 +278,9 @@ export default function AdminOrderListScreen({ navigation }) {
         />
       )}
 
-      {/* MODAL FILTER WAKTU */}
       <Modal visible={isTimeModalVisible} animationType="fade" transparent>
         <Pressable style={styles.modalOverlay} onPress={() => setTimeModalVisible(false)}>
-          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+          <Pressable style={[styles.modalContent, { maxWidth: modalMaxWidth }]} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Filter Waktu Pesanan</Text>
               <Pressable onPress={() => setTimeModalVisible(false)} hitSlop={10}>
@@ -269,21 +302,21 @@ export default function AdminOrderListScreen({ navigation }) {
             {timeFilter === "custom" && (
               <View style={styles.customDateWrapper}>
                 <Text style={styles.modalLabel}>Dari Tanggal (DD/MM/YYYY)</Text>
-                <AppTextInput 
-                  style={styles.dateInput} 
-                  value={customStart} 
-                  onChangeText={(text) => setCustomStart(formatDateInput(text))} 
-                  placeholder="01/09/2026" 
+                <AppTextInput
+                  style={styles.dateInput}
+                  value={customStart}
+                  onChangeText={(text) => setCustomStart(formatDateInput(text))}
+                  placeholder="01/09/2026"
                   placeholderTextColor={COLORS.textMuted}
                   keyboardType="number-pad"
                   maxLength={10}
                 />
                 <Text style={[styles.modalLabel, { marginTop: 8 }]}>Sampai Tanggal (DD/MM/YYYY)</Text>
-                <AppTextInput 
-                  style={styles.dateInput} 
-                  value={customEnd} 
-                  onChangeText={(text) => setCustomEnd(formatDateInput(text))} 
-                  placeholder="30/09/2026" 
+                <AppTextInput
+                  style={styles.dateInput}
+                  value={customEnd}
+                  onChangeText={(text) => setCustomEnd(formatDateInput(text))}
+                  placeholder="30/09/2026"
                   placeholderTextColor={COLORS.textMuted}
                   keyboardType="number-pad"
                   maxLength={10}
@@ -303,83 +336,84 @@ export default function AdminOrderListScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  
-  header: { 
-    flexDirection: "row", 
-    justifyContent: "space-between", 
-    alignItems: "center", 
-    paddingHorizontal: SPACING.lg, 
+
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
-    paddingBottom: SPACING.sm 
+    paddingBottom: SPACING.sm,
   },
   title: { color: COLORS.text, fontSize: 22, fontWeight: "800" },
   subtitle: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
-  
-  timeFilterButton: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    gap: 6, 
-    backgroundColor: COLORS.surface, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: RADIUS.full, 
-    paddingVertical: 8, 
-    paddingHorizontal: 12, 
-    maxWidth: 170,
-    ...CARD_SHADOW
-  },
-  timeFilterButtonText: { color: COLORS.text, fontSize: 11, fontWeight: "700" },
-  
-  tabsContainer: { flexGrow: 0, flexShrink: 0 },
-  filterChip: { 
+
+  timeFilterButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: COLORS.surface, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    borderRadius: RADIUS.full, 
-    height: 36, 
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.full,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    flexShrink: 0,
+    ...CARD_SHADOW,
+  },
+  timeFilterButtonText: { color: COLORS.text, fontSize: 11, fontWeight: "700", flexShrink: 1 },
+
+  tabsContainer: { flexGrow: 0, flexShrink: 0 },
+  filterChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.full,
+    height: 36,
     paddingHorizontal: 14,
-    ...CARD_SHADOW
+    ...CARD_SHADOW,
   },
   filterChipText: { color: COLORS.textMuted, fontSize: 12, fontWeight: "600" },
-  
+
   centerBox: { flex: 1, alignItems: "center", justifyContent: "center" },
 
   emptyContainer: { alignItems: "center", justifyContent: "center", paddingVertical: 60, paddingHorizontal: 20 },
-  emptyIconBox: { 
-    width: 80, 
-    height: 80, 
-    borderRadius: RADIUS.full, 
-    backgroundColor: COLORS.surface, 
-    alignItems: "center", 
-    justifyContent: "center", 
+  emptyIconBox: {
+    width: 80,
+    height: 80,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.surface,
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: COLORS.border 
+    borderColor: COLORS.border,
   },
   emptyTitle: { color: COLORS.text, fontSize: 16, fontWeight: "700", marginBottom: 4 },
   emptyText: { color: COLORS.textMuted, fontSize: 12, textAlign: "center", lineHeight: 18 },
 
-  card: { 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    padding: SPACING.md, 
-    ...CARD_SHADOW 
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    ...CARD_SHADOW,
   },
   cardTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  orderCode: { color: COLORS.text, fontWeight: "750", fontSize: 14 },
-  
-  statusBadge: { 
+  orderCode: { color: COLORS.text, fontWeight: "750", fontSize: 14, flex: 1 },
+
+  statusBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    borderRadius: RADIUS.full, 
-    height: 24, 
-    paddingHorizontal: 10, 
+    borderRadius: RADIUS.full,
+    height: 24,
+    paddingHorizontal: 10,
+    flexShrink: 0,
   },
   statusDot: { width: 6, height: 6, borderRadius: RADIUS.full },
   statusBadgeText: { fontSize: 10, fontWeight: "750", textTransform: "uppercase" },
@@ -394,22 +428,22 @@ const styles = StyleSheet.create({
   itemCount: { color: COLORS.textMuted, fontSize: 11, fontWeight: "500" },
   total: { color: COLORS.primary, fontWeight: "800", fontSize: 14 },
 
-  pickupRow: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    gap: 6, 
-    marginTop: 8, 
-    backgroundColor: "rgba(16, 185, 129, 0.08)", 
-    paddingVertical: 6, 
-    paddingHorizontal: 8, 
+  pickupRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 8,
+    backgroundColor: "rgba(16, 185, 129, 0.08)",
+    paddingVertical: 6,
+    paddingHorizontal: 8,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
-    borderColor: "rgba(16, 185, 129, 0.2)"
+    borderColor: "rgba(16, 185, 129, 0.2)",
   },
   pickupText: { color: "#10B981", fontSize: 11, fontWeight: "700", flex: 1 },
-  
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", padding: SPACING.lg },
-  modalContent: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.lg, borderWidth: 1, borderColor: COLORS.border, ...CARD_SHADOW },
+
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: SPACING.lg },
+  modalContent: { width: "100%", backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.lg, borderWidth: 1, borderColor: COLORS.border, ...CARD_SHADOW },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: SPACING.md },
   modalTitle: { color: COLORS.text, fontSize: 16, fontWeight: "800" },
   modalLabel: { color: COLORS.textMuted, fontSize: 11, fontWeight: "600", marginBottom: 4 },

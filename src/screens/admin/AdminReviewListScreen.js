@@ -1,6 +1,17 @@
 import { useState, useCallback } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, Pressable, Modal, Keyboard } from "react-native";
+import {
+  View,
+  Text,
+  FlatList,
+  StyleSheet,
+  ActivityIndicator,
+  Pressable,
+  Modal,
+  Keyboard,
+  useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
@@ -26,6 +37,11 @@ const TIME_FILTERS = [
 ];
 
 export default function AdminReviewListScreen() {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const modalMaxWidth = Math.min(width - 32, 360);
+
   const [reviews, setReviews] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -106,15 +122,22 @@ export default function AdminReviewListScreen() {
       : TIME_FILTERS.find((t) => t.value === timeFilter)?.label || "Waktu";
 
   return (
-    <View style={styles.container}> 
+    <View style={styles.container}>
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Review</Text>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={[styles.title, isSmallScreen && { fontSize: 18 }]} numberOfLines={1}>
+            Review
+          </Text>
           <Text style={styles.subtitle}>{filteredReviews.length} ulasan</Text>
         </View>
-        <Pressable style={styles.timeFilterButton} onPress={() => setTimeModalVisible(true)}>
+        <Pressable
+          style={[styles.timeFilterButton, { maxWidth: width * 0.45 }]}
+          onPress={() => setTimeModalVisible(true)}
+        >
           <Ionicons name="calendar-outline" size={14} color={COLORS.text} />
-          <Text style={styles.timeFilterButtonText} numberOfLines={1}>{activeTimeLabel}</Text>
+          <Text style={styles.timeFilterButtonText} numberOfLines={1}>
+            {activeTimeLabel}
+          </Text>
           <Ionicons name="chevron-down" size={12} color={COLORS.textMuted} />
         </Pressable>
       </View>
@@ -142,25 +165,42 @@ export default function AdminReviewListScreen() {
         <FlatList
           data={filteredReviews}
           keyExtractor={(item, index) => String(item.review_id || index)}
-          contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.sm, paddingTop: SPACING.sm, paddingBottom: 100 }}
+          contentContainerStyle={{
+            padding: SPACING.lg,
+            gap: SPACING.sm,
+            paddingTop: SPACING.sm,
+            paddingBottom: Math.max(insets.bottom + 80, 100),
+          }}
           ListEmptyComponent={
             <Text style={styles.emptyText}>
-              {searchQuery || timeFilter !== "all" 
-                ? "Review tidak ditemukan." 
-                : "Belum ada ulasan."}
+              {searchQuery || timeFilter !== "all" ? "Review tidak ditemukan." : "Belum ada ulasan."}
             </Text>
           }
           renderItem={({ item }) => (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
-                <Text style={styles.reviewer}>{item.user?.full_name || "Pengguna"}</Text>
-                <Text style={styles.stars}>{"★".repeat(item.rating)}{"☆".repeat(5 - item.rating)}</Text>
+                <Text style={styles.reviewer} numberOfLines={1}>
+                  {item.user?.full_name || "Pengguna"}
+                </Text>
+                <Text style={styles.stars}>
+                  {"★".repeat(item.rating)}
+                  {"☆".repeat(5 - item.rating)}
+                </Text>
               </View>
-              <Text style={styles.productName}>{item.product?.brand} · {item.product?.product_name}</Text>
+              <Text style={styles.productName} numberOfLines={1}>
+                {item.product?.brand} · {item.product?.product_name}
+              </Text>
               <Text style={styles.comment}>{item.comment}</Text>
 
               <View style={styles.cardFooter}>
-                <Pressable style={styles.deleteButton} onPress={() => { setDeleteError(""); setDeleteTarget(item); }} hitSlop={8}>
+                <Pressable
+                  style={styles.deleteButton}
+                  onPress={() => {
+                    setDeleteError("");
+                    setDeleteTarget(item);
+                  }}
+                  hitSlop={8}
+                >
                   <Ionicons name="trash-outline" size={14} color="#FF4B4B" />
                   <Text style={styles.deleteText}>Hapus</Text>
                 </Pressable>
@@ -173,7 +213,7 @@ export default function AdminReviewListScreen() {
 
       <Modal visible={isTimeModalVisible} animationType="fade" transparent>
         <Pressable style={styles.modalOverlay} onPress={() => setTimeModalVisible(false)}>
-          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+          <Pressable style={[styles.modalContent, { maxWidth: modalMaxWidth }]} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.modalTitle}>Filter Berdasarkan Waktu</Text>
             {TIME_FILTERS.map((opt) => (
               <Pressable key={opt.value} style={styles.timeOptionRow} onPress={() => setTimeFilter(opt.value)}>
@@ -187,20 +227,20 @@ export default function AdminReviewListScreen() {
             {timeFilter === "custom" && (
               <View style={{ marginTop: SPACING.sm, gap: 8 }}>
                 <Text style={styles.modalLabel}>Dari Tanggal (DD/MM/YYYY)</Text>
-                <AppTextInput 
-                  style={styles.dateInput} 
-                  value={customStart} 
-                  onChangeText={(text) => setCustomStart(formatDateInput(text))} 
-                  placeholder="01/09/2026" 
+                <AppTextInput
+                  style={styles.dateInput}
+                  value={customStart}
+                  onChangeText={(text) => setCustomStart(formatDateInput(text))}
+                  placeholder="01/09/2026"
                   keyboardType="number-pad"
                   maxLength={10}
                 />
                 <Text style={styles.modalLabel}>Sampai Tanggal (DD/MM/YYYY)</Text>
-                <AppTextInput 
-                  style={styles.dateInput} 
-                  value={customEnd} 
-                  onChangeText={(text) => setCustomEnd(formatDateInput(text))} 
-                  placeholder="30/09/2026" 
+                <AppTextInput
+                  style={styles.dateInput}
+                  value={customEnd}
+                  onChangeText={(text) => setCustomEnd(formatDateInput(text))}
+                  placeholder="30/09/2026"
                   keyboardType="number-pad"
                   maxLength={10}
                 />
@@ -216,7 +256,7 @@ export default function AdminReviewListScreen() {
 
       <Modal visible={!!deleteTarget} animationType="fade" transparent onRequestClose={() => setDeleteTarget(null)}>
         <View style={styles.dialogOverlay}>
-          <View style={styles.dialogCard}>
+          <View style={[styles.dialogCard, { maxWidth: modalMaxWidth }]}>
             <View style={styles.dialogIcon}>
               <Ionicons name="trash-outline" size={30} color="#FF4B4B" />
             </View>
@@ -245,27 +285,27 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: SPACING.lg, paddingBottom: SPACING.sm },
   title: { color: COLORS.text, fontSize: 20, fontWeight: "700" },
   subtitle: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
-  
-  timeFilterButton: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingVertical: 8, paddingHorizontal: 12, maxWidth: 160 },
-  timeFilterButtonText: { color: COLORS.text, fontSize: 11, fontWeight: "600" },
-  
+
+  timeFilterButton: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingVertical: 8, paddingHorizontal: 12, flexShrink: 0 },
+  timeFilterButtonText: { color: COLORS.text, fontSize: 11, fontWeight: "600", flexShrink: 1 },
+
   searchBox: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: SPACING.lg, marginBottom: SPACING.sm, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: 14 },
   searchInput: { backgroundColor: "transparent", borderWidth: 0, padding: 10, color: COLORS.text },
   clearButton: { padding: 4 },
-  
+
   emptyText: { color: COLORS.textMuted, fontSize: 12, textAlign: "center", marginTop: 20 },
   card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.md, ...CARD_SHADOW },
-  cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  reviewer: { color: COLORS.text, fontWeight: "700", fontSize: 13 },
-  stars: { color: COLORS.warning, fontSize: 12 },
+  cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  reviewer: { color: COLORS.text, fontWeight: "700", fontSize: 13, flex: 1 },
+  stars: { color: COLORS.warning, fontSize: 12, flexShrink: 0 },
   productName: { color: COLORS.textMuted, fontSize: 11, marginTop: 4 },
   comment: { color: COLORS.text, fontSize: 13, marginTop: 6, lineHeight: 18 },
 
   cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: COLORS.border },
   date: { color: COLORS.textFaint, fontSize: 10 },
 
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end", padding: SPACING.xl },
-  modalContent: { backgroundColor: COLORS.background, borderRadius: RADIUS.lg, padding: SPACING.lg, ...CARD_SHADOW },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: SPACING.lg },
+  modalContent: { width: "100%", backgroundColor: COLORS.background, borderRadius: RADIUS.lg, padding: SPACING.lg, ...CARD_SHADOW },
   modalTitle: { color: COLORS.text, fontSize: 16, fontWeight: "700", marginBottom: SPACING.sm },
   modalLabel: { color: COLORS.textMuted, fontSize: 11 },
   dateInput: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.sm, padding: 10, color: COLORS.text },
@@ -278,7 +318,7 @@ const styles = StyleSheet.create({
   deleteButton: { flexDirection: "row", alignItems: "center", gap: 5 },
   deleteText: { color: "#FF4B4B", fontSize: 12, fontWeight: "700" },
   dialogOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: SPACING.lg },
-  dialogCard: { backgroundColor: COLORS.surface, borderRadius: 24, padding: 24, width: "100%", maxWidth: 340, alignItems: "center", elevation: 8 },
+  dialogCard: { backgroundColor: COLORS.surface, borderRadius: 24, padding: 24, width: "100%", alignItems: "center", elevation: 8 },
   dialogIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: "#FF4B4B18", justifyContent: "center", alignItems: "center", marginBottom: 16 },
   dialogTitle: { color: COLORS.text, fontSize: 18, fontWeight: "700", marginBottom: 8, textAlign: "center" },
   dialogText: { color: COLORS.textMuted, fontSize: 14, textAlign: "center", marginBottom: 16, lineHeight: 22 },

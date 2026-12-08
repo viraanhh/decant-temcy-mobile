@@ -1,4 +1,3 @@
-
 import {
   useEffect,
   useLayoutEffect,
@@ -14,7 +13,9 @@ import {
   Share,
   Modal,
   BackHandler,
+  useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system/legacy";
@@ -37,7 +38,6 @@ const PAID_STATUSES = [
   "delivered",
 ];
 
-// Tangkap URL gambar QR langsung dari halaman Midtrans
 const QR_SNIFFER = `
 (function () {
   if (window.__qrSniffer) return;
@@ -79,6 +79,10 @@ const TONES = {
 };
 
 export default function PaymentScreen({ route, navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+
   const { orderId, fromOrder } = route.params;
 
   const [redirectUrl, setRedirectUrl] = useState(null);
@@ -91,11 +95,7 @@ export default function PaymentScreen({ route, navigation }) {
   const [qrUrl, setQrUrl] = useState("");
   const [savingQr, setSavingQr] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [dialog, setDialog] = useState({
-    visible: false,
-  });
-
-  // Nomor pesanan untuk dikirim ke admin melalui WhatsApp
+  const [dialog, setDialog] = useState({ visible: false });
   const [orderCode, setOrderCode] = useState("");
 
   const pollRef = useRef(null);
@@ -111,10 +111,7 @@ export default function PaymentScreen({ route, navigation }) {
     });
 
   const closeDialog = () =>
-    setDialog((d) => ({
-      ...d,
-      visible: false,
-    }));
+    setDialog((d) => ({ ...d, visible: false }));
 
   const goToOrder = () => {
     if (fromOrder && navigation.canGoBack()) {
@@ -136,7 +133,6 @@ export default function PaymentScreen({ route, navigation }) {
       onConfirm: goToOrder,
     });
 
-  // Tombol X native di header
   useLayoutEffect(() => {
     navigation.setOptions({
       gestureEnabled: false,
@@ -146,17 +142,12 @@ export default function PaymentScreen({ route, navigation }) {
           hitSlop={12}
           style={{ paddingHorizontal: 6 }}
         >
-          <Ionicons
-            name="close"
-            size={24}
-            color={COLORS.text}
-          />
+          <Ionicons name="close" size={24} color={COLORS.text} />
         </Pressable>
       ),
     });
   }, [navigation]);
 
-  // Cegah keluar tanpa konfirmasi
   useEffect(() => {
     const sub = BackHandler.addEventListener(
       "hardwareBackPress",
@@ -171,43 +162,31 @@ export default function PaymentScreen({ route, navigation }) {
 
   useEffect(() => {
     prepareSnap();
-
     return () => clearInterval(pollRef.current);
   }, []);
 
-  // Satu pemeriksaan: tanya Midtrans lewat backend,
-  // lalu baca status pesanan terbaru
   const evaluate = async () => {
     const statusRes = await getPaymentStatus(orderId);
 
-    if (
-      statusRes?.qr_url &&
-      !qrFromWebRef.current
-    ) {
+    if (statusRes?.qr_url && !qrFromWebRef.current) {
       setQrUrl(statusRes.qr_url);
     }
 
     const order = await getOrderById(orderId);
 
-    // Simpan nomor pesanan untuk tombol WhatsApp
     if (order.orderNumber) {
       setOrderCode(order.orderNumber);
     }
 
     if (PAID_STATUSES.includes(order.status)) {
       clearInterval(pollRef.current);
-
-      navigation.replace("OrderSuccess", {
-        order,
-      });
-
+      navigation.replace("OrderSuccess", { order });
       return "paid";
     }
 
     if (order.status === "cancelled") {
       clearInterval(pollRef.current);
       setExpired(true);
-
       return "cancelled";
     }
 
@@ -220,23 +199,17 @@ export default function PaymentScreen({ route, navigation }) {
     setExpired(false);
 
     try {
-      // Ambil nomor pesanan agar tersedia sejak awal
       try {
         const order = await getOrderById(orderId);
-
         if (order.orderNumber) {
           setOrderCode(order.orderNumber);
         }
-      } catch {
-        // Nomor pesanan akan dicoba diambil kembali saat evaluate()
-      }
+      } catch {}
 
       const { redirect_url } = await createPayment(orderId);
 
       if (!redirect_url) {
-        setError(
-          "Halaman pembayaran belum tersedia, coba lagi."
-        );
+        setError("Halaman pembayaran belum tersedia, coba lagi.");
         return;
       }
 
@@ -248,7 +221,6 @@ export default function PaymentScreen({ route, navigation }) {
         err?.message ||
         "Gagal membuat pembayaran, coba lagi";
 
-      // Pesanan sudah dibayar atau dibatalkan
       try {
         const order = await getOrderById(orderId);
 
@@ -257,10 +229,7 @@ export default function PaymentScreen({ route, navigation }) {
         }
 
         if (PAID_STATUSES.includes(order.status)) {
-          navigation.replace("OrderSuccess", {
-            order,
-          });
-
+          navigation.replace("OrderSuccess", { order });
           return;
         }
 
@@ -281,14 +250,11 @@ export default function PaymentScreen({ route, navigation }) {
 
     pollRef.current = setInterval(async () => {
       if (busyRef.current) return;
-
       busyRef.current = true;
 
       try {
         await evaluate();
-      } catch {
-        // Abaikan gangguan jaringan sesaat saat polling
-      } finally {
+      } catch {} finally {
         busyRef.current = false;
       }
     }, POLL_INTERVAL_MS);
@@ -314,12 +280,10 @@ export default function PaymentScreen({ route, navigation }) {
     }
   };
 
-  // Halaman Midtrans mengarah ke finish_url
   const handleShouldStart = (request) => {
     if (request.url.includes(FINISH_HOST)) {
       setInfo("Memeriksa status pembayaran…");
       handleCheckManually();
-
       return false;
     }
 
@@ -329,7 +293,6 @@ export default function PaymentScreen({ route, navigation }) {
   const handleWebMessage = (event) => {
     try {
       const msg = JSON.parse(event.nativeEvent.data);
-
       if (msg.type === "qr" && msg.url) {
         qrFromWebRef.current = true;
         setQrUrl(msg.url);
@@ -337,16 +300,13 @@ export default function PaymentScreen({ route, navigation }) {
     } catch {}
   };
 
-  // Unduh gambar QRIS lalu buka menu bagikan
   const saveQr = async (url = qrUrl) => {
     if (!url) {
       openDialog({
         tone: "warning",
         title: "QRIS belum tersedia",
-        message:
-          "Pilih QRIS di halaman pembayaran dulu, lalu coba lagi.",
+        message: "Pilih QRIS di halaman pembayaran dulu, lalu coba lagi.",
       });
-
       return;
     }
 
@@ -354,11 +314,7 @@ export default function PaymentScreen({ route, navigation }) {
 
     try {
       const dest = `${FileSystem.cacheDirectory}QRIS_${orderId}.png`;
-
-      const res = await FileSystem.downloadAsync(
-        url,
-        dest
-      );
+      const res = await FileSystem.downloadAsync(url, dest);
 
       if (res.status !== 200) {
         throw new Error("unduh gagal");
@@ -377,8 +333,7 @@ export default function PaymentScreen({ route, navigation }) {
       openDialog({
         tone: "danger",
         title: "QRIS belum bisa disimpan",
-        message:
-          "Periksa koneksi internet lalu coba lagi.",
+        message: "Periksa koneksi internet lalu coba lagi.",
       });
     } finally {
       setSavingQr(false);
@@ -388,7 +343,6 @@ export default function PaymentScreen({ route, navigation }) {
   const copyQr = async () => {
     await Clipboard.setStringAsync(qrUrl);
     setCopied(true);
-
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -406,9 +360,7 @@ export default function PaymentScreen({ route, navigation }) {
           <View
             style={[
               styles.dialogIcon,
-              {
-                backgroundColor: `${tone.color}18`,
-              },
+              { backgroundColor: `${tone.color}18` },
             ]}
           >
             <Ionicons
@@ -418,23 +370,16 @@ export default function PaymentScreen({ route, navigation }) {
             />
           </View>
 
-          <Text style={styles.dialogTitle}>
-            {dialog.title}
-          </Text>
+          <Text style={styles.dialogTitle}>{dialog.title}</Text>
 
           {!!dialog.message && (
-            <Text style={styles.dialogText}>
-              {dialog.message}
-            </Text>
+            <Text style={styles.dialogText}>{dialog.message}</Text>
           )}
 
           <View style={styles.dialogActions}>
             {!!dialog.cancelText && (
               <Pressable
-                style={[
-                  styles.dialogButton,
-                  styles.dialogCancel,
-                ]}
+                style={[styles.dialogButton, styles.dialogCancel]}
                 onPress={() => {
                   closeDialog();
                   dialog.onCancel?.();
@@ -469,15 +414,10 @@ export default function PaymentScreen({ route, navigation }) {
   if (isPreparing) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator
-          color={COLORS.primary}
-          size="large"
-        />
-
+        <ActivityIndicator color={COLORS.primary} size="large" />
         <Text style={styles.loadingText}>
           Menyiapkan halaman pembayaran...
         </Text>
-
         {dialogView}
       </View>
     );
@@ -487,11 +427,7 @@ export default function PaymentScreen({ route, navigation }) {
     return (
       <View style={styles.centerContainer}>
         <View style={styles.expiredIcon}>
-          <Ionicons
-            name="time-outline"
-            size={36}
-            color="#f59e0b"
-          />
+          <Ionicons name="time-outline" size={36} color="#f59e0b" />
         </View>
 
         <Text style={styles.expiredTitle}>
@@ -499,17 +435,12 @@ export default function PaymentScreen({ route, navigation }) {
         </Text>
 
         <Text style={styles.expiredText}>
-          Waktu pembayaran habis atau transaksi dibatalkan.
-          Pesananmu dibatalkan dan stok produk dikembalikan.
+          Waktu pembayaran habis atau transaksi dibatalkan. Pesananmu
+          dibatalkan dan stok produk dikembalikan.
         </Text>
 
-        <Pressable
-          style={styles.primaryButton}
-          onPress={goToOrder}
-        >
-          <Text style={styles.primaryButtonText}>
-            Lihat Pesanan
-          </Text>
+        <Pressable style={styles.primaryButton} onPress={goToOrder}>
+          <Text style={styles.primaryButtonText}>Lihat Pesanan</Text>
         </Pressable>
 
         {dialogView}
@@ -520,17 +451,10 @@ export default function PaymentScreen({ route, navigation }) {
   if (error && !redirectUrl) {
     return (
       <View style={styles.centerContainer}>
-        <Text style={styles.errorText}>
-          {error}
-        </Text>
+        <Text style={styles.errorText}>{error}</Text>
 
-        <Pressable
-          style={styles.retryButton}
-          onPress={prepareSnap}
-        >
-          <Text style={styles.retryButtonText}>
-            Coba Lagi
-          </Text>
+        <Pressable style={styles.retryButton} onPress={prepareSnap}>
+          <Text style={styles.retryButtonText}>Coba Lagi</Text>
         </Pressable>
 
         {dialogView}
@@ -555,26 +479,19 @@ export default function PaymentScreen({ route, navigation }) {
         domStorageEnabled
         renderLoading={() => (
           <View style={styles.webviewLoader}>
-            <ActivityIndicator
-              size="large"
-              color={COLORS.primary}
-            />
+            <ActivityIndicator size="large" color={COLORS.primary} />
           </View>
         )}
       />
 
-      <View style={styles.footer}>
-        {!!info && (
-          <Text style={styles.infoText}>
-            {info}
-          </Text>
-        )}
-
-        {!!error && (
-          <Text style={styles.errorTextSmall}>
-            {error}
-          </Text>
-        )}
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom + 8, 16) },
+        ]}
+      >
+        {!!info && <Text style={styles.infoText}>{info}</Text>}
+        {!!error && <Text style={styles.errorTextSmall}>{error}</Text>}
 
         {__DEV__ && !!qrUrl && (
           <View style={styles.devPanel}>
@@ -582,27 +499,17 @@ export default function PaymentScreen({ route, navigation }) {
               🧪 Mode testing (tidak tampil di produksi)
             </Text>
 
-            <Text
-              style={styles.devUrl}
-              selectable
-              numberOfLines={2}
-            >
+            <Text style={styles.devUrl} selectable numberOfLines={2}>
               {qrUrl}
             </Text>
 
             <View style={styles.devRow}>
-              <Pressable
-                style={styles.devButton}
-                onPress={copyQr}
-              >
+              <Pressable style={styles.devButton} onPress={copyQr}>
                 <Ionicons
-                  name={
-                    copied ? "checkmark" : "copy-outline"
-                  }
+                  name={copied ? "checkmark" : "copy-outline"}
                   size={14}
                   color={COLORS.warning}
                 />
-
                 <Text style={styles.devButtonText}>
                   {copied ? "Tersalin" : "Salin URL QR"}
                 </Text>
@@ -610,25 +517,20 @@ export default function PaymentScreen({ route, navigation }) {
 
               <Pressable
                 style={styles.devButton}
-                onPress={() =>
-                  Share.share({ message: qrUrl })
-                }
+                onPress={() => Share.share({ message: qrUrl })}
               >
                 <Ionicons
                   name="share-outline"
                   size={14}
                   color={COLORS.warning}
                 />
-
-                <Text style={styles.devButtonText}>
-                  Bagikan URL
-                </Text>
+                <Text style={styles.devButtonText}>Bagikan URL</Text>
               </Pressable>
             </View>
 
             <Text style={styles.devHint}>
-              Buka simulator.sandbox.midtrans.com/v2/qris/index
-              di laptop, tempel URL ini, klik Scan QR.
+              Buka simulator.sandbox.midtrans.com/v2/qris/index di laptop,
+              tempel URL ini, klik Scan QR.
             </Text>
           </View>
         )}
@@ -637,16 +539,14 @@ export default function PaymentScreen({ route, navigation }) {
           <Pressable
             style={[
               styles.saveButton,
+              isSmallScreen && { paddingHorizontal: 8 },
               !qrUrl && { opacity: 0.55 },
             ]}
             onPress={() => saveQr()}
             disabled={savingQr}
           >
             {savingQr ? (
-              <ActivityIndicator
-                size="small"
-                color={COLORS.primary}
-              />
+              <ActivityIndicator size="small" color={COLORS.primary} />
             ) : (
               <>
                 <Ionicons
@@ -654,8 +554,10 @@ export default function PaymentScreen({ route, navigation }) {
                   size={16}
                   color={COLORS.primary}
                 />
-
-                <Text style={styles.saveButtonText}>
+                <Text
+                  style={[styles.saveButtonText, isSmallScreen && { fontSize: 13 }]}
+                  numberOfLines={1}
+                >
                   Simpan QRIS
                 </Text>
               </>
@@ -663,23 +565,23 @@ export default function PaymentScreen({ route, navigation }) {
           </Pressable>
 
           <Pressable
-            style={styles.checkButton}
+            style={[styles.checkButton, isSmallScreen && { paddingHorizontal: 8 }]}
             onPress={handleCheckManually}
             disabled={isChecking}
           >
             {isChecking ? (
-              <ActivityIndicator
-                color={COLORS.background}
-              />
+              <ActivityIndicator color={COLORS.background} />
             ) : (
-              <Text style={styles.checkButtonText}>
+              <Text
+                style={[styles.checkButtonText, isSmallScreen && { fontSize: 13 }]}
+                numberOfLines={1}
+              >
                 Cek Status
               </Text>
             )}
           </Pressable>
         </View>
 
-        {/* Tombol kontak admin di bawah tombol aksi */}
         <View style={{ marginTop: 10 }}>
           <ContactAdminButton
             compact
@@ -753,7 +655,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
   },
   footer: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
     backgroundColor: COLORS.background,
@@ -767,11 +670,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 6,
     borderWidth: 1,
     borderColor: COLORS.primary,
     borderRadius: 8,
-    padding: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
   },
   saveButtonText: {
     color: COLORS.primary,
@@ -782,7 +686,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.primary,
     borderRadius: 8,
-    padding: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
     alignItems: "center",
     justifyContent: "center",
   },

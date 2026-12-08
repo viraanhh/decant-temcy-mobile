@@ -1,6 +1,16 @@
 import { useState, useCallback } from "react";
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, RefreshControl } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  RefreshControl,
+  useWindowDimensions,
+} from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
@@ -144,7 +154,7 @@ function buildInsights({ dashboard, report, products }) {
   }
   if (slowMoving.length > 0) {
     action.push(
-      `${slowMoving.length} produk berstatus aman namun belum pernah terjual (${nameList(slowMoving)}). Evaluasi daya Tarik atau berikan promo khusus.`
+      `${slowMoving.length} produk berstatus aman namun belum pernah terjual (${nameList(slowMoving)}). Evaluasi daya tarik atau berikan promo khusus.`
     );
   }
   if (action.length === 0) {
@@ -180,6 +190,11 @@ function buildInsights({ dashboard, report, products }) {
 }
 
 export default function AdminAIInsightScreen() {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const statCardWidth = (width - SPACING.lg * 2 - SPACING.sm) / 2;
+
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -226,27 +241,30 @@ export default function AdminAIInsightScreen() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.md, paddingBottom: 40 }}
+      contentContainerStyle={{
+        padding: SPACING.lg,
+        gap: SPACING.md,
+        paddingBottom: Math.max(insets.bottom + 24, 40),
+      }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
     >
-      {/* HEADER */}
       <View style={styles.headerRow}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, paddingRight: 10 }}>
           <View style={styles.tagBadge}>
             <Ionicons name="flash" size={12} color={COLORS.primary} />
             <Text style={styles.tag}>ANALITIK & RANGKUMAN</Text>
           </View>
-          <Text style={styles.title}>Insight Bisnis</Text>
+          <Text style={[styles.title, isSmallScreen && { fontSize: 20 }]}>Insight Bisnis</Text>
           {!!updatedAt && (
             <Text style={styles.subtitle}>
               Diperbarui {updatedAt.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} · {updatedAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
             </Text>
           )}
         </View>
-        <Pressable 
-          style={({ pressed }) => [styles.refreshButton, pressed && { opacity: 0.8 }]} 
-          onPress={onRefresh} 
-          disabled={refreshing} 
+        <Pressable
+          style={({ pressed }) => [styles.refreshButton, pressed && { opacity: 0.8 }]}
+          onPress={onRefresh}
+          disabled={refreshing}
           hitSlop={8}
         >
           {refreshing ? (
@@ -257,7 +275,6 @@ export default function AdminAIInsightScreen() {
         </Pressable>
       </View>
 
-      {/* ERROR BOX */}
       {!!error && (
         <View style={styles.errorBox}>
           <Ionicons name="alert-circle-outline" size={18} color="#EF4444" />
@@ -270,24 +287,28 @@ export default function AdminAIInsightScreen() {
 
       {result && (
         <>
-          {/* STATS KARTU UTAMA (2x2 Grid) */}
           <View style={styles.statsGrid}>
             {result.cards.map((c) => (
-              <View key={c.label} style={styles.statCard}>
+              <View key={c.label} style={[styles.statCard, { width: statCardWidth }]}>
                 <View style={styles.statCardTop}>
                   <View style={[styles.statIcon, { backgroundColor: `${c.color}15` }]}>
                     <Ionicons name={c.icon} size={16} color={c.color} />
                   </View>
-                  <Text style={styles.statLabel}>{c.label}</Text>
+                  <Text style={styles.statLabel} numberOfLines={2}>
+                    {c.label}
+                  </Text>
                 </View>
-                <Text style={[styles.statValue, { color: c.color }]} numberOfLines={1} adjustsFontSizeToFit>
+                <Text
+                  style={[styles.statValue, { color: c.color }, isSmallScreen && { fontSize: 14 }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
                   {c.value}
                 </Text>
               </View>
             ))}
           </View>
 
-          {/* KARTU SECTION BERDASARKAN KATEGORI */}
           {result.sections.map((section) => (
             <View key={section.title} style={styles.sectionCard}>
               <View style={styles.sectionHeader}>
@@ -321,62 +342,61 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.background, gap: 12 },
   loadingText: { color: COLORS.textMuted, fontSize: 13, fontWeight: "600" },
-  
+
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
   tagBadge: { flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 2 },
   tag: { color: COLORS.primary, fontSize: 10, fontWeight: "800", letterSpacing: 1.2 },
   title: { color: COLORS.text, fontSize: 24, fontWeight: "800" },
   subtitle: { color: COLORS.textMuted, fontSize: 11, marginTop: 2, fontWeight: "500" },
-  
-  refreshButton: { 
-    width: 40, 
-    height: 40, 
-    borderRadius: RADIUS.full, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    backgroundColor: COLORS.surface, 
-    alignItems: "center", 
+
+  refreshButton: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    alignItems: "center",
     justifyContent: "center",
-    ...CARD_SHADOW
+    ...CARD_SHADOW,
   },
-  
+
   errorBox: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "rgba(239, 68, 68, 0.1)", borderRadius: RADIUS.md, padding: SPACING.md, borderWidth: 1, borderColor: "rgba(239, 68, 68, 0.3)" },
   errorText: { color: "#EF4444", fontSize: 12, fontWeight: "600", flex: 1 },
   retryText: { color: COLORS.primary, fontWeight: "750", fontSize: 12 },
 
-  statsGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: SPACING.sm },
-  statCard: { 
-    width: "48%", 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    padding: SPACING.md, 
+  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
+  statCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
     justifyContent: "space-between",
-    minHeight: 90,
-    ...CARD_SHADOW 
+    minHeight: 88,
+    ...CARD_SHADOW,
   },
   statCardTop: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
-  statIcon: { width: 28, height: 28, borderRadius: RADIUS.xs, alignItems: "center", justifyContent: "center" },
-  statLabel: { color: COLORS.textMuted, fontSize: 10, fontWeight: "700", letterSpacing: 0.5, textTransform: "uppercase", flex: 1 },
+  statIcon: { width: 28, height: 28, borderRadius: RADIUS.xs, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  statLabel: { color: COLORS.textMuted, fontSize: 10, fontWeight: "700", letterSpacing: 0.4, textTransform: "uppercase", flex: 1 },
   statValue: { fontSize: 16, fontWeight: "800" },
 
-  sectionCard: { 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    padding: SPACING.md, 
-    ...CARD_SHADOW 
+  sectionCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    ...CARD_SHADOW,
   },
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 12, marginBottom: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   sectionIcon: { width: 30, height: 30, borderRadius: RADIUS.xs, alignItems: "center", justifyContent: "center" },
-  sectionTitle: { fontSize: 12, fontWeight: "800", letterSpacing: 1 },
-  
+  sectionTitle: { fontSize: 12, fontWeight: "800", letterSpacing: 1, flex: 1 },
+
   pointList: { gap: 10 },
   pointRow: { flexDirection: "row", gap: 10, alignItems: "flex-start", paddingVertical: 2 },
-  bullet: { width: 6, height: 6, borderRadius: RADIUS.full, marginTop: 6 },
+  bullet: { width: 6, height: 6, borderRadius: RADIUS.full, marginTop: 7, flexShrink: 0 },
   pointText: { flex: 1, color: COLORS.textMuted, fontSize: 13, lineHeight: 20, fontWeight: "500" },
-  
+
   hint: { color: COLORS.textMuted, fontSize: 11, textAlign: "center", lineHeight: 16, marginTop: SPACING.sm },
 });

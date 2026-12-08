@@ -1,5 +1,17 @@
 import { useEffect, useState, useRef } from "react";
-import { View, Text, ScrollView, FlatList, Pressable, StyleSheet, ActivityIndicator, Animated, Easing, RefreshControl } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  Animated,
+  Easing,
+  RefreshControl,
+  useWindowDimensions,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useIsFocused } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -30,9 +42,9 @@ const CATEGORIES = [
 
 function BrandMarquee() {
   const scrollX = useRef(new Animated.Value(0)).current;
-  const animationRef = useRef(null); 
-  const isFocused = useIsFocused();  
-  const itemWidth = 160; 
+  const animationRef = useRef(null);
+  const isFocused = useIsFocused();
+  const itemWidth = 160;
 
   useEffect(() => {
     const totalWidth = itemWidth * MARQUEE_BRANDS.length;
@@ -77,15 +89,19 @@ function BrandMarquee() {
   );
 }
 
-function MiniProductCard({ product, onPress }) {
+function MiniProductCard({ product, onPress, cardWidth }) {
   const lowestPrice = Math.min(...product.variants.map((v) => v.price));
   return (
-    <Pressable style={styles.miniCard} onPress={onPress}>
-      <ProductImage filename={product.image_filename} style={styles.miniImagePlaceholder} iconSize={26} />
-      <Text style={styles.miniBrand}>{product.brand}</Text>
+    <Pressable style={[styles.miniCard, { width: cardWidth }]} onPress={onPress}>
+      <ProductImage
+        filename={product.image_filename}
+        style={[styles.miniImagePlaceholder, { height: Math.round(cardWidth * 0.65) }]}
+        iconSize={26}
+      />
+      <Text style={styles.miniBrand} numberOfLines={1}>{product.brand}</Text>
       <Text style={styles.miniName} numberOfLines={1}>{product.product_name}</Text>
       <View style={styles.miniBottomRow}>
-        <Text style={styles.miniPrice}>{formatRupiah(lowestPrice)}</Text>
+        <Text style={styles.miniPrice} numberOfLines={1}>{formatRupiah(lowestPrice)}</Text>
         <Text style={styles.miniRatingText}>{product.sold_count} terjual</Text>
       </View>
     </Pressable>
@@ -93,11 +109,14 @@ function MiniProductCard({ product, onPress }) {
 }
 
 export default function HomeScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const isSmallScreen = width < 365;
+  const miniCardWidth = Math.min(Math.max(Math.round(width * 0.38), 134), 170);
+
   const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [recommendations, setRecommendations] = useState([]);
-  
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const fetchAllData = async () => {
@@ -108,8 +127,9 @@ export default function HomeScreen({ navigation }) {
       ]);
       setProducts(prodRes.products || []);
       setRecommendations(recRes || []);
-    } catch (error) {
-      console.log("Error fetching home data:", error);
+    } catch {
+      setProducts([]);
+      setRecommendations([]);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -130,15 +150,15 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScrollView 
-        keyboardDismissMode="on-drag" 
+      <ScrollView
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
       >
         <View style={styles.header}>
           <View style={styles.headerRow}>
-            <View>
-              <Text style={styles.greeting}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.greeting, isSmallScreen && { fontSize: 19 }]} numberOfLines={1}>
                 {user ? `Halo, ${(user.name || user.full_name || "").split(" ")[0]} 👋` : "Selamat Datang 👋"}
               </Text>
               <Text style={styles.subGreeting}>Temukan parfum favoritmu hari ini</Text>
@@ -146,7 +166,6 @@ export default function HomeScreen({ navigation }) {
           </View>
         </View>
 
-        {/* BANNER INTERAKTIF PENGGANTI PROMO */}
         <Pressable onPress={() => navigation.navigate("Chatbot")} style={styles.aiBannerWrapper}>
           <LinearGradient
             colors={[COLORS.primary, COLORS.primaryDark]}
@@ -154,9 +173,11 @@ export default function HomeScreen({ navigation }) {
             end={{ x: 1, y: 1 }}
             style={styles.aiBanner}
           >
-            <View style={styles.aiBannerContent}>
-              <Text style={styles.aiBannerTitle}>Bingung Pilih Parfum?</Text>
-              <Text style={styles.aiBannerText}>Biar asisten pintar kami bantu temukan aroma khas yang paling cocok untukmu 🪄</Text>
+            <View style={[styles.aiBannerContent, isSmallScreen && { padding: SPACING.lg }]}>
+              <Text style={[styles.aiBannerTitle, isSmallScreen && { fontSize: 16 }]}>Bingung Pilih Parfum?</Text>
+              <Text style={[styles.aiBannerText, isSmallScreen && { paddingRight: 16, fontSize: 12 }]}>
+                Biar asisten pintar kami bantu temukan aroma khas yang paling cocok untukmu 🪄
+              </Text>
               <View style={styles.aiBannerButton}>
                 <Text style={styles.aiBannerButtonText}>Tanya Sekarang</Text>
                 <Ionicons name="arrow-forward" size={16} color={COLORS.primary} />
@@ -183,7 +204,13 @@ export default function HomeScreen({ navigation }) {
                 data={products}
                 keyExtractor={(item) => `popular-${item.id}`}
                 contentContainerStyle={{ gap: SPACING.md, paddingRight: SPACING.lg }}
-                renderItem={({ item }) => <MiniProductCard product={item} onPress={() => goToDetail(item.id)} />}
+                renderItem={({ item }) => (
+                  <MiniProductCard
+                    product={item}
+                    cardWidth={miniCardWidth}
+                    onPress={() => goToDetail(item.id)}
+                  />
+                )}
               />
             </View>
 
@@ -198,7 +225,13 @@ export default function HomeScreen({ navigation }) {
                 data={recommendations}
                 keyExtractor={(item) => `rec-${item.id}`}
                 contentContainerStyle={{ gap: SPACING.md, paddingRight: SPACING.lg }}
-                renderItem={({ item }) => <MiniProductCard product={item} onPress={() => goToDetail(item.id)} />}
+                renderItem={({ item }) => (
+                  <MiniProductCard
+                    product={item}
+                    cardWidth={miniCardWidth}
+                    onPress={() => goToDetail(item.id)}
+                  />
+                )}
               />
             </View>
 
@@ -213,7 +246,13 @@ export default function HomeScreen({ navigation }) {
                 data={products}
                 keyExtractor={(item) => `new-${item.id}`}
                 contentContainerStyle={{ gap: SPACING.md, paddingRight: SPACING.lg }}
-                renderItem={({ item }) => <MiniProductCard product={item} onPress={() => goToDetail(item.id)} />}
+                renderItem={({ item }) => (
+                  <MiniProductCard
+                    product={item}
+                    cardWidth={miniCardWidth}
+                    onPress={() => goToDetail(item.id)}
+                  />
+                )}
               />
             </View>
 
@@ -245,18 +284,34 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   greeting: { color: COLORS.text, fontSize: 22, fontWeight: "700" },
   subGreeting: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
-  
-  // Style Banner Baru
+
   aiBannerWrapper: { margin: SPACING.lg, ...CARD_SHADOW },
-  aiBanner: { borderRadius: RADIUS.lg, overflow: 'hidden' },
+  aiBanner: { borderRadius: RADIUS.lg, overflow: "hidden" },
   aiBannerContent: { padding: SPACING.xl, zIndex: 2 },
   aiBannerTitle: { color: "#FFFFFF", fontSize: 18, fontWeight: "800", marginBottom: 6 },
   aiBannerText: { color: "rgba(255,255,255,0.9)", fontSize: 13, lineHeight: 20, marginBottom: 16, paddingRight: 40 },
-  aiBannerButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 16, borderRadius: RADIUS.full, gap: 6 },
+  aiBannerButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    alignSelf: "flex-start",
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: RADIUS.full,
+    gap: 6,
+  },
   aiBannerButtonText: { color: COLORS.primary, fontSize: 12, fontWeight: "700" },
-  aiBannerIconBG: { position: 'absolute', right: -15, bottom: -15, zIndex: 1, transform: [{ rotate: '-15deg' }] },
+  aiBannerIconBG: { position: "absolute", right: -15, bottom: -15, zIndex: 1, transform: [{ rotate: "-15deg" }] },
 
-  marqueeContainer: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, paddingVertical: 14, overflow: "hidden", backgroundColor: COLORS.surface, marginTop: SPACING.sm },
+  marqueeContainer: {
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: COLORS.border,
+    paddingVertical: 14,
+    overflow: "hidden",
+    backgroundColor: COLORS.surface,
+    marginTop: SPACING.sm,
+  },
   marqueeRow: { flexDirection: "row" },
   marqueeItem: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 },
   marqueeText: { color: COLORS.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1.5 },
@@ -265,17 +320,36 @@ const styles = StyleSheet.create({
   sectionHeaderRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: SPACING.md },
   sectionTitle: { color: COLORS.text, fontSize: 15, fontWeight: "700" },
   categoryChip: {
-    flexDirection: "row", alignItems: "center", gap: 6,
-    backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border,
-    borderRadius: RADIUS.full, paddingVertical: 9, paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.full,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
   },
   categoryChipText: { color: COLORS.textMuted, fontSize: 12, fontWeight: "500" },
   categoryGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingRight: SPACING.lg, marginTop: SPACING.md },
-  miniCard: { width: 138, backgroundColor: COLORS.surface, borderRadius: RADIUS.md, padding: SPACING.sm, borderWidth: 1, borderColor: COLORS.border, ...CARD_SHADOW },
-  miniImagePlaceholder: { height: 84, borderRadius: RADIUS.sm, backgroundColor: COLORS.surfaceLight, alignItems: "center", justifyContent: "center", width: "100%" },
+  miniCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    padding: SPACING.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...CARD_SHADOW,
+  },
+  miniImagePlaceholder: {
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceLight,
+    alignItems: "center",
+    justifyContent: "center",
+    width: "100%",
+  },
   miniBrand: { color: COLORS.textMuted, fontSize: 9, marginTop: 8, textTransform: "uppercase", letterSpacing: 0.5 },
   miniName: { color: COLORS.text, fontSize: 13, fontWeight: "600", marginTop: 2 },
-  miniBottomRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 6 },
-  miniPrice: { color: COLORS.primary, fontSize: 12, fontWeight: "700" },
-  miniRatingText: { color: COLORS.textMuted, fontSize: 10 },
+  miniBottomRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 6, gap: 4 },
+  miniPrice: { color: COLORS.primary, fontSize: 12, fontWeight: "700", flexShrink: 1 },
+  miniRatingText: { color: COLORS.textMuted, fontSize: 10, flexShrink: 0 },
 });

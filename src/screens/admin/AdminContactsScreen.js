@@ -10,8 +10,10 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING } from "../../constants/theme";
@@ -26,14 +28,17 @@ function formatPhoneInput(text) {
 }
 
 export default function AdminContactsScreen() {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const modalMaxWidth = Math.min(width - 32, 360);
+
   const [contacts, setContacts] = useState({ whatsapp: "", instagram: "" });
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  // State untuk Custom Status Modal (Sukses / Error)
   const [statusModal, setStatusModal] = useState({
     visible: false,
-    type: "success", // "success" | "error"
+    type: "success",
     title: "",
     message: "",
   });
@@ -84,9 +89,16 @@ export default function AdminContactsScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
     >
-      <ScrollView contentContainerStyle={{ padding: SPACING.lg }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{
+          padding: SPACING.lg,
+          paddingBottom: Math.max(insets.bottom + 24, 40),
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.headerInfo}>
           <Ionicons name="call-outline" size={32} color={COLORS.primary} />
           <Text style={styles.title}>Kontak & Sosial Media</Text>
@@ -143,7 +155,6 @@ export default function AdminContactsScreen() {
         )}
       </ScrollView>
 
-      {/* CUSTOM MODAL SUKSES / ERROR */}
       <Modal
         visible={statusModal.visible}
         transparent
@@ -151,7 +162,7 @@ export default function AdminContactsScreen() {
         onRequestClose={closeModal}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { maxWidth: modalMaxWidth }]}>
             <View
               style={[
                 styles.modalIcon,
@@ -199,7 +210,7 @@ export default function AdminContactsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   headerInfo: { alignItems: "center", marginBottom: SPACING.lg, paddingHorizontal: SPACING.sm },
-  title: { color: COLORS.text, fontSize: 18, fontWeight: "700", marginTop: 12, marginBottom: 6 },
+  title: { color: COLORS.text, fontSize: 18, fontWeight: "700", marginTop: 12, marginBottom: 6, textAlign: "center" },
   description: { color: COLORS.textMuted, fontSize: 13, textAlign: "center", lineHeight: 20 },
   formCard: { backgroundColor: COLORS.surface, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, padding: 16 },
   inputGroup: { marginBottom: 16 },
@@ -209,7 +220,6 @@ const styles = StyleSheet.create({
   saveButton: { backgroundColor: COLORS.primary, borderRadius: 8, padding: 14, alignItems: "center", marginTop: 8 },
   saveButtonText: { color: COLORS.onPrimary, fontWeight: "600", fontSize: 14 },
 
-  // Custom Modal Styles
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.6)",
@@ -222,7 +232,6 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     padding: 24,
     width: "100%",
-    maxWidth: 340,
     alignItems: "center",
     borderWidth: 1,
     borderColor: COLORS.border,

@@ -1,6 +1,17 @@
 import { useState, useCallback } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, RefreshControl } from "react-native";
+import {
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  RefreshControl,
+  useWindowDimensions,
+  Platform,
+  StatusBar,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
@@ -12,11 +23,20 @@ function formatRupiah(amount) {
 }
 
 export default function AdminVoucherListScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+
   const [vouchers, setVouchers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const insets = useSafeAreaInsets();
+  const safeTopPadding =
+    insets.top > 0
+      ? insets.top
+      : Platform.OS === "android"
+      ? StatusBar.currentHeight || 24
+      : 44;
 
   const loadVouchers = async () => {
     try {
@@ -43,15 +63,16 @@ export default function AdminVoucherListScreen({ navigation }) {
   const isExpired = (v) => v.expired_at && new Date(v.expired_at) < new Date();
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* HEADER UTAMA */}
+    <View style={[styles.container, { paddingTop: safeTopPadding }]}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Kelola Voucher</Text>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={[styles.title, isSmallScreen && { fontSize: 19 }]} numberOfLines={1}>
+            Kelola Voucher
+          </Text>
           <Text style={styles.subtitle}>{vouchers.length} voucher terdaftar di sistem</Text>
         </View>
-        <Pressable 
-          style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.8 }]} 
+        <Pressable
+          style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.8 }]}
           onPress={() => navigation.navigate("AdminVoucherForm")}
         >
           <Ionicons name="add" size={20} color={COLORS.surface} />
@@ -59,7 +80,6 @@ export default function AdminVoucherListScreen({ navigation }) {
         </Pressable>
       </View>
 
-      {/* KONTEN UTAMA */}
       {isLoading ? (
         <View style={styles.centerBox}>
           <ActivityIndicator color={COLORS.primary} size="large" />
@@ -68,7 +88,11 @@ export default function AdminVoucherListScreen({ navigation }) {
         <FlatList
           data={vouchers}
           keyExtractor={(item) => String(item.voucher_id || item.id)}
-          contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.md, paddingBottom: 90 }}
+          contentContainerStyle={{
+            padding: SPACING.lg,
+            gap: SPACING.md,
+            paddingBottom: Math.max(insets.bottom + 76, 90),
+          }}
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
@@ -87,19 +111,20 @@ export default function AdminVoucherListScreen({ navigation }) {
             return (
               <Pressable
                 style={({ pressed }) => [
-                  styles.card, 
+                  styles.card,
                   isInactive && styles.cardInactive,
-                  pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }
+                  pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
                 ]}
                 onPress={() => navigation.navigate("AdminVoucherForm", { voucher: item })}
               >
-                {/* KODE & BADGE STATUS */}
                 <View style={styles.cardHeader}>
                   <View style={styles.codeWrapper}>
                     <Ionicons name="ticket-outline" size={16} color={isInactive ? COLORS.textMuted : COLORS.primary} />
-                    <Text style={[styles.code, isInactive && { color: COLORS.textMuted }]} numberOfLines={1}>{item.code}</Text>
+                    <Text style={[styles.code, isInactive && { color: COLORS.textMuted }]} numberOfLines={1}>
+                      {item.code}
+                    </Text>
                   </View>
-                  
+
                   <View style={styles.badgeRow}>
                     {!item.is_active && (
                       <View style={[styles.badge, styles.inactiveBadge]}>
@@ -119,9 +144,8 @@ export default function AdminVoucherListScreen({ navigation }) {
                   </View>
                 </View>
 
-                {/* NILAI / DISKON */}
                 <View style={styles.valueRow}>
-                  <Text style={[styles.value, isInactive && { color: COLORS.textMuted }]}>
+                  <Text style={[styles.value, isInactive && { color: COLORS.textMuted }, isSmallScreen && { fontSize: 18 }]}>
                     {item.type === "percentage" ? `${item.value}%` : formatRupiah(item.value)}
                   </Text>
                   {item.max_discount ? (
@@ -131,7 +155,6 @@ export default function AdminVoucherListScreen({ navigation }) {
 
                 <View style={styles.cardDivider} />
 
-                {/* INFORMASI MINIMAL BELANJA & KUOTA */}
                 <View style={styles.footerRow}>
                   <View style={styles.metaInfo}>
                     <Ionicons name="cart-outline" size={13} color={COLORS.textMuted} />
@@ -140,7 +163,9 @@ export default function AdminVoucherListScreen({ navigation }) {
 
                   <View style={styles.metaInfo}>
                     <Ionicons name="people-outline" size={13} color={COLORS.textMuted} />
-                    <Text style={styles.detail}>Sisa Kuota: <Text style={{ fontWeight: "750", color: COLORS.text }}>{quotaLeft}/{item.quota}</Text></Text>
+                    <Text style={styles.detail}>
+                      Sisa Kuota: <Text style={{ fontWeight: "750", color: COLORS.text }}>{quotaLeft}/{item.quota}</Text>
+                    </Text>
                   </View>
                 </View>
               </Pressable>
@@ -154,75 +179,76 @@ export default function AdminVoucherListScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  
-  header: { 
-    flexDirection: "row", 
-    justifyContent: "space-between", 
-    alignItems: "center", 
-    paddingHorizontal: SPACING.lg, 
+
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
-    paddingBottom: SPACING.sm 
+    paddingBottom: SPACING.sm,
   },
   title: { color: COLORS.text, fontSize: 22, fontWeight: "800" },
   subtitle: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
-  
-  addButton: { 
-    backgroundColor: COLORS.primary, 
-    borderRadius: RADIUS.full, 
+
+  addButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.full,
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 8,
     paddingHorizontal: 14,
     gap: 4,
-    ...CARD_SHADOW
+    flexShrink: 0,
+    ...CARD_SHADOW,
   },
   addButtonText: { color: COLORS.surface, fontWeight: "750", fontSize: 13 },
-  
+
   centerBox: { flex: 1, alignItems: "center", justifyContent: "center" },
 
   emptyContainer: { alignItems: "center", justifyContent: "center", paddingVertical: 60, paddingHorizontal: 20 },
-  emptyIconBox: { 
-    width: 80, 
-    height: 80, 
-    borderRadius: RADIUS.full, 
-    backgroundColor: COLORS.surface, 
-    alignItems: "center", 
-    justifyContent: "center", 
+  emptyIconBox: {
+    width: 80,
+    height: 80,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.surface,
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: COLORS.border 
+    borderColor: COLORS.border,
   },
   emptyTitle: { color: COLORS.text, fontSize: 16, fontWeight: "700", marginBottom: 4 },
   emptyText: { color: COLORS.textMuted, fontSize: 12, textAlign: "center", lineHeight: 18 },
-  
-  card: { 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    padding: SPACING.md, 
-    ...CARD_SHADOW 
+
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    ...CARD_SHADOW,
   },
   cardInactive: {
     opacity: 0.7,
     backgroundColor: COLORS.background,
   },
-  cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  
+  cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+
   codeWrapper: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
-  code: { color: COLORS.text, fontWeight: "800", fontSize: 15, letterSpacing: 0.8 },
-  
-  valueRow: { marginTop: 8, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
+  code: { color: COLORS.text, fontWeight: "800", fontSize: 15, letterSpacing: 0.8, flex: 1 },
+
+  valueRow: { marginTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 6 },
   value: { color: COLORS.primary, fontWeight: "800", fontSize: 20 },
   maxDiscText: { color: COLORS.textMuted, fontSize: 11, fontWeight: "600" },
 
   cardDivider: { height: 1, backgroundColor: COLORS.border, marginVertical: 10 },
 
-  footerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  footerRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 6 },
   metaInfo: { flexDirection: "row", alignItems: "center", gap: 4 },
   detail: { color: COLORS.textMuted, fontSize: 11, fontWeight: "500" },
-  
-  badgeRow: { flexDirection: "row", gap: 6 },
+
+  badgeRow: { flexDirection: "row", gap: 6, flexShrink: 0 },
   badge: { borderRadius: RADIUS.xs, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1 },
   activeBadge: { backgroundColor: "rgba(16, 185, 129, 0.1)", borderColor: "rgba(16, 185, 129, 0.3)" },
   activeBadgeText: { color: "#10B981", fontSize: 9, fontWeight: "800" },

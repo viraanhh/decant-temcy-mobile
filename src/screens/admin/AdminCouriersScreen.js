@@ -1,12 +1,14 @@
 import { useState, useCallback } from "react";
 import { View, Text, StyleSheet, ScrollView, Switch, ActivityIndicator, Alert } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING } from "../../constants/theme";
 import { getAdminCouriers, toggleCourier } from "../../services/adminService";
 
 export default function AdminCouriersScreen() {
+  const insets = useSafeAreaInsets();
   const [couriers, setCouriers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [togglingCode, setTogglingCode] = useState(null);
@@ -35,7 +37,12 @@ export default function AdminCouriersScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={{ padding: SPACING.lg }}>
+      <ScrollView
+        contentContainerStyle={{
+          padding: SPACING.lg,
+          paddingBottom: Math.max(insets.bottom + 24, 40),
+        }}
+      >
         <View style={styles.headerInfo}>
           <Ionicons name="bicycle-outline" size={32} color={COLORS.primary} />
           <Text style={styles.title}>Ekspedisi Pengiriman</Text>
@@ -56,23 +63,27 @@ export default function AdminCouriersScreen() {
                   <View style={[styles.iconBox, { backgroundColor: c.is_active ? "#3DBA6C18" : COLORS.surfaceLight }]}>
                     <Ionicons name="cube-outline" size={18} color={c.is_active ? "#3DBA6C" : COLORS.textFaint} />
                   </View>
-                  <View>
-                    <Text style={styles.itemText}>{c.label}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.itemText} numberOfLines={2}>
+                      {c.label}
+                    </Text>
                     <Text style={[styles.statusText, { color: c.is_active ? "#3DBA6C" : COLORS.textMuted }]}>
                       {c.is_active ? "Aktif" : "Nonaktif"}
                     </Text>
                   </View>
                 </View>
-                {togglingCode === c.code ? (
-                  <ActivityIndicator size="small" color={COLORS.primary} />
-                ) : (
-                  <Switch
-                    value={!!c.is_active}
-                    onValueChange={() => handleToggleCourier(c.code)}
-                    trackColor={{ false: COLORS.border, true: "#3DBA6C80" }}
-                    thumbColor={c.is_active ? "#3DBA6C" : COLORS.textMuted}
-                  />
-                )}
+                <View style={{ flexShrink: 0, marginLeft: 8 }}>
+                  {togglingCode === c.code ? (
+                    <ActivityIndicator size="small" color={COLORS.primary} />
+                  ) : (
+                    <Switch
+                      value={!!c.is_active}
+                      onValueChange={() => handleToggleCourier(c.code)}
+                      trackColor={{ false: COLORS.border, true: "#3DBA6C80" }}
+                      thumbColor={c.is_active ? "#3DBA6C" : COLORS.textMuted}
+                    />
+                  )}
+                </View>
               </View>
             ))
           )}
@@ -85,13 +96,13 @@ export default function AdminCouriersScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   headerInfo: { alignItems: "center", marginBottom: SPACING.lg, paddingHorizontal: SPACING.sm },
-  title: { color: COLORS.text, fontSize: 18, fontWeight: "700", marginTop: 12, marginBottom: 6 },
+  title: { color: COLORS.text, fontSize: 18, fontWeight: "700", marginTop: 12, marginBottom: 6, textAlign: "center" },
   description: { color: COLORS.textMuted, fontSize: 13, textAlign: "center", lineHeight: 20 },
   card: { backgroundColor: COLORS.surface, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, overflow: "hidden" },
   itemRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 },
   itemBorder: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  itemLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
-  iconBox: { width: 36, height: 36, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  itemLeft: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+  iconBox: { width: 36, height: 36, borderRadius: 8, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   itemText: { color: COLORS.text, fontSize: 14, fontWeight: "600" },
   statusText: { fontSize: 12, marginTop: 2, fontWeight: "500" },
   emptyText: { padding: 20, textAlign: "center", color: COLORS.textMuted, fontSize: 13 },

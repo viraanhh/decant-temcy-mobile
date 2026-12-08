@@ -6,7 +6,9 @@ import {
   Pressable,
   StyleSheet,
   ActivityIndicator,
+  useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS } from "../../constants/colors";
 import { useCart } from "../../context/CartContext";
 import { checkout } from "../../services/orderService";
@@ -36,12 +38,15 @@ const voucherLabel = (v) =>
     : `Diskon ${formatRupiah(v.value)}`;
 
 export default function CheckoutReviewScreen({ route, navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const voucherChipWidth = Math.min(Math.max(width * 0.46, 155), 185);
+
   const { deliveryMethod, address, store, shipping, selectedIds } =
     route.params;
 
   const { items: cartItems, refreshCart } = useCart();
 
-  // Hanya item yang dipilih di keranjang (kalau tidak ada pilihan, semua item)
   const items = selectedIds?.length
     ? cartItems.filter((i) => selectedIds.includes(i.cartItemId))
     : cartItems;
@@ -184,6 +189,7 @@ export default function CheckoutReviewScreen({ route, navigation }) {
         contentContainerStyle={{
           padding: 16,
           gap: 14,
+          paddingBottom: 24,
         }}
       >
         <Text style={styles.progress}>
@@ -264,7 +270,7 @@ export default function CheckoutReviewScreen({ route, navigation }) {
                 {item.variantSizeMl}ml ×{item.quantity}
               </Text>
 
-              <Text style={styles.text}>
+              <Text style={[styles.text, { flexShrink: 0 }]}>
                 {formatRupiah(
                   item.variant.price * item.quantity
                 )}
@@ -300,6 +306,7 @@ export default function CheckoutReviewScreen({ route, navigation }) {
                         key={v.voucher_id ?? v.code}
                         style={[
                           styles.voucherChip,
+                          { width: voucherChipWidth },
                           !minOk &&
                             styles.voucherChipDisabled,
                         ]}
@@ -308,15 +315,15 @@ export default function CheckoutReviewScreen({ route, navigation }) {
                         }
                         onPress={() => applyVoucher(v.code)}
                       >
-                        <Text style={styles.voucherCode}>
+                        <Text style={styles.voucherCode} numberOfLines={1}>
                           {v.code}
                         </Text>
 
-                        <Text style={styles.voucherDesc}>
+                        <Text style={styles.voucherDesc} numberOfLines={2}>
                           {voucherLabel(v)}
                         </Text>
 
-                        <Text style={styles.voucherMin}>
+                        <Text style={styles.voucherMin} numberOfLines={1}>
                           {v.min_purchase > 0
                             ? `Min. belanja ${formatRupiah(
                                 v.min_purchase
@@ -461,13 +468,17 @@ export default function CheckoutReviewScreen({ route, navigation }) {
           </Text>
         )}
 
-        {/* Tombol untuk menghubungi admin */}
         <ContactAdminButton
           label="Tanya admin via WhatsApp"
         />
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: keyboardHeight > 0 ? 12 : Math.max(insets.bottom + 8, 16) },
+        ]}
+      >
         <Pressable
           style={styles.submitButton}
           onPress={handleSubmit}
@@ -528,7 +539,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   voucherChip: {
-    width: 175,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 10,
@@ -570,6 +580,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 16,
     justifyContent: "center",
+    flexShrink: 0,
   },
   voucherButtonText: {
     color: COLORS.onPrimary,
@@ -615,7 +626,8 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   footer: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },

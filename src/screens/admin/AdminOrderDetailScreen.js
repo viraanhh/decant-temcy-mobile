@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, Modal, Platform } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  Modal,
+  Platform,
+  useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
@@ -30,18 +41,27 @@ const STATUS_COLORS = {
 };
 
 export default function AdminOrderDetailScreen({ route, navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+  const modalMaxWidth = Math.min(width - 32, 360);
+
   const [order, setOrder] = useState(route.params.order);
   const [isUpdating, setIsUpdating] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState(order.status);
-  
+
   const isPickup = order.delivery_method === "pickup";
-  const statusFlow = STATUS_FLOW.map((s) => (s.value === "shipped" && isPickup ? { ...s, label: "Siap Diambil", icon: "storefront-outline" } : s));
+  const statusFlow = STATUS_FLOW.map((s) =>
+    s.value === "shipped" && isPickup ? { ...s, label: "Siap Diambil", icon: "storefront-outline" } : s
+  );
 
   const keyboardHeight = useKeyboardHeight();
-  const modalBottomPadding = Platform.OS === "ios" ? Math.max(SPACING.xl, keyboardHeight) : SPACING.xl;
+  const modalBottomPadding = Math.max(
+    insets.bottom + 16,
+    Platform.OS === "ios" ? Math.max(SPACING.xl, keyboardHeight) : SPACING.xl
+  );
 
   const [confirmConfig, setConfirmConfig] = useState({ visible: false, type: "status", title: "", message: "", onConfirm: null });
-
   const [isTrackingModalVisible, setTrackingModalVisible] = useState(false);
   const [pendingStatus, setPendingStatus] = useState(null);
   const [trackingData, setTrackingData] = useState({
@@ -65,14 +85,15 @@ export default function AdminOrderDetailScreen({ route, navigation }) {
     try {
       const result = await updateOrderStatus(order.order_id, newStatus);
       const apiUpdatedOrder = result.order || result;
-      
+
       const fullyMergedOrder = {
-        ...order,         
-        ...apiUpdatedOrder, 
-        status: newStatus,  
-        paid_at: (order.status === "pending" && newStatus === "paid" && !apiUpdatedOrder.paid_at) 
-               ? new Date().toISOString() 
-               : (apiUpdatedOrder.paid_at || order.paid_at)
+        ...order,
+        ...apiUpdatedOrder,
+        status: newStatus,
+        paid_at:
+          order.status === "pending" && newStatus === "paid" && !apiUpdatedOrder.paid_at
+            ? new Date().toISOString()
+            : apiUpdatedOrder.paid_at || order.paid_at,
       };
 
       setOrder(fullyMergedOrder);
@@ -151,29 +172,35 @@ export default function AdminOrderDetailScreen({ route, navigation }) {
   const currentStatusColor = STATUS_COLORS[order.status] || COLORS.primary;
 
   return (
-    <View style={styles.container}> 
-      <ScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 50, gap: SPACING.md }}>
-        
-        {/* KARTU HEADER UTAMA */}
+    <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={{
+          padding: SPACING.lg,
+          paddingBottom: Math.max(insets.bottom + 32, 50),
+          gap: SPACING.md,
+        }}
+      >
         <View style={styles.card}>
           <View style={styles.headerRow}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1, paddingRight: 8 }}>
               <Ionicons name="receipt-outline" size={20} color={COLORS.primary} />
-              <Text style={styles.orderCode}>{order.order_code}</Text>
+              <Text style={[styles.orderCode, isSmallScreen && { fontSize: 14 }]} numberOfLines={1}>
+                {order.order_code}
+              </Text>
             </View>
             <View style={[styles.currentStatusBadge, { backgroundColor: `${currentStatusColor}18` }]}>
               <View style={[styles.statusDot, { backgroundColor: currentStatusColor }]} />
               <Text style={[styles.currentStatusText, { color: currentStatusColor }]}>
-                {order.status === "cancelled" ? "Dibatalkan" : (statusFlow.find(s => s.value === order.status)?.label || order.status)}
+                {order.status === "cancelled" ? "Dibatalkan" : statusFlow.find((s) => s.value === order.status)?.label || order.status}
               </Text>
             </View>
           </View>
 
-          <Text style={styles.total}>{formatRupiah(order.total_price)}</Text>
-          
+          <Text style={[styles.total, isSmallScreen && { fontSize: 20 }]}>{formatRupiah(order.total_price)}</Text>
+
           {order.paid_at && (
             <View style={styles.paidInfoBox}>
-              <Ionicons name="checkmark-circle" size={14} color="#10B981" />
+              <Ionicons name="checkmark-circle" size={14} color="#10B981" style={{ flexShrink: 0 }} />
               <Text style={styles.paidInfoText}>
                 Dibayar via {order.payment_method || "Midtrans"} · {new Date(order.paid_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
               </Text>
@@ -181,7 +208,6 @@ export default function AdminOrderDetailScreen({ route, navigation }) {
           )}
         </View>
 
-        {/* KARTU PELANGGAN */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Informasi Pelanggan</Text>
           <View style={styles.customerRow}>
@@ -189,13 +215,12 @@ export default function AdminOrderDetailScreen({ route, navigation }) {
               <Ionicons name="person" size={20} color={COLORS.primary} />
             </View>
             <View style={styles.customerInfo}>
-              <Text style={styles.customerName}>{customerName}</Text>
-              <Text style={styles.customerEmail}>{customerEmail}</Text>
+              <Text style={styles.customerName} numberOfLines={1}>{customerName}</Text>
+              <Text style={styles.customerEmail} numberOfLines={1}>{customerEmail}</Text>
             </View>
           </View>
         </View>
 
-        {/* KARTU PENERIMAAN / PENGIRIMAN */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Metode Penerimaan</Text>
           <View style={styles.receiveBadgeRow}>
@@ -220,14 +245,18 @@ export default function AdminOrderDetailScreen({ route, navigation }) {
             {!isPickup && !!order.courier && (
               <View style={styles.metaRow}>
                 <Ionicons name="car-outline" size={14} color={COLORS.textMuted} />
-                <Text style={styles.receiveMeta}>Kurir: <Text style={{ fontWeight: "700", color: COLORS.text }}>{String(order.courier).toUpperCase()} {order.courier_service || ""}</Text></Text>
+                <Text style={styles.receiveMeta}>
+                  Kurir: <Text style={{ fontWeight: "700", color: COLORS.text }}>{String(order.courier).toUpperCase()} {order.courier_service || ""}</Text>
+                </Text>
               </View>
             )}
 
             {!isPickup && !!order.tracking_number && (
               <View style={styles.metaRow}>
                 <Ionicons name="barcode-outline" size={14} color={COLORS.textMuted} />
-                <Text style={styles.receiveMeta}>No. Resi: <Text style={{ fontWeight: "700", color: COLORS.primary }}>{order.tracking_number}</Text></Text>
+                <Text style={styles.receiveMeta}>
+                  No. Resi: <Text style={{ fontWeight: "700", color: COLORS.primary }}>{order.tracking_number}</Text>
+                </Text>
               </View>
             )}
 
@@ -240,10 +269,9 @@ export default function AdminOrderDetailScreen({ route, navigation }) {
           </View>
         </View>
 
-        {/* KARTU PRODUK */}
         <View style={styles.card}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: SPACING.sm }}>
-            <Text style={styles.sectionTitle}>Daftar Produk</Text>
+            <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Daftar Produk</Text>
             <View style={styles.itemBadgeCount}>
               <Text style={styles.itemBadgeCountText}>{totalItems} Item</Text>
             </View>
@@ -267,7 +295,6 @@ export default function AdminOrderDetailScreen({ route, navigation }) {
           </View>
         </View>
 
-        {/* KARTU UBAH STATUS */}
         {order.status !== "cancelled" && (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Perbarui Status Pesanan</Text>
@@ -298,12 +325,14 @@ export default function AdminOrderDetailScreen({ route, navigation }) {
                         <Ionicons name="radio-button-off" size={20} color={COLORS.border} />
                       )}
                     </View>
-                    <Text style={[
-                      styles.statusStepText,
-                      isCurrentStep && order.status !== "delivered" && styles.statusStepTextCurrent,
-                      isSelected && order.status !== "delivered" && styles.statusStepTextSelected,
-                      isCompletedStep && (!isSelected || order.status === "delivered") && styles.statusStepTextPast
-                    ]}>
+                    <Text
+                      style={[
+                        styles.statusStepText,
+                        isCurrentStep && order.status !== "delivered" && styles.statusStepTextCurrent,
+                        isSelected && order.status !== "delivered" && styles.statusStepTextSelected,
+                        isCompletedStep && (!isSelected || order.status === "delivered") && styles.statusStepTextPast,
+                      ]}
+                    >
                       {s.label}
                     </Text>
                   </Pressable>
@@ -332,20 +361,28 @@ export default function AdminOrderDetailScreen({ route, navigation }) {
 
         {isUpdating && <ActivityIndicator color={COLORS.primary} style={{ marginTop: SPACING.md }} />}
 
-        {/* TOMBOL BATALKAN PESANAN */}
         {order.status !== "cancelled" && order.status !== "delivered" && (
-          <Pressable style={({ pressed }) => [styles.cancelButton, pressed && { backgroundColor: "rgba(239, 68, 68, 0.08)" }]} onPress={handleCancel} disabled={isUpdating}>
+          <Pressable
+            style={({ pressed }) => [styles.cancelButton, pressed && { backgroundColor: "rgba(239, 68, 68, 0.08)" }]}
+            onPress={handleCancel}
+            disabled={isUpdating}
+          >
             <Ionicons name="close-circle-outline" size={18} color="#EF4444" />
             <Text style={styles.cancelButtonText}>Batalkan Pesanan Ini</Text>
           </Pressable>
         )}
       </ScrollView>
 
-      {/* MODAL KONFIRMASI */}
       <Modal visible={confirmConfig.visible} animationType="fade" transparent>
         <View style={styles.modalOverlayCenter}>
-          <View style={styles.confirmModalContent}>
-            <View style={[styles.confirmIconContainer, confirmConfig.type === "cancel" && styles.confirmDangerIconBg, confirmConfig.type === "error" && styles.confirmWarningIconBg]}>
+          <View style={[styles.confirmModalContent, { maxWidth: modalMaxWidth }]}>
+            <View
+              style={[
+                styles.confirmIconContainer,
+                confirmConfig.type === "cancel" && styles.confirmDangerIconBg,
+                confirmConfig.type === "error" && styles.confirmWarningIconBg,
+              ]}
+            >
               <Ionicons
                 name={confirmConfig.type === "cancel" ? "trash-outline" : confirmConfig.type === "error" ? "warning-outline" : "help-outline"}
                 size={32}
@@ -375,7 +412,6 @@ export default function AdminOrderDetailScreen({ route, navigation }) {
         </View>
       </Modal>
 
-      {/* MODAL INPUT TRACKING / RESI */}
       <Modal visible={isTrackingModalVisible} animationType="slide" transparent>
         <View style={styles.modalOverlayTracking}>
           <View style={[styles.trackingModalContent, { paddingBottom: modalBottomPadding }]}>
@@ -447,32 +483,33 @@ export default function AdminOrderDetailScreen({ route, navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  
-  card: { 
-    backgroundColor: COLORS.surface, 
-    borderRadius: RADIUS.md, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    padding: SPACING.md, 
-    ...CARD_SHADOW 
+
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
+    ...CARD_SHADOW,
   },
-  
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  orderCode: { color: COLORS.text, fontSize: 16, fontWeight: "800" },
-  
-  currentStatusBadge: { 
+
+  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  orderCode: { color: COLORS.text, fontSize: 16, fontWeight: "800", flex: 1 },
+
+  currentStatusBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 12, 
-    paddingVertical: 6, 
-    borderRadius: RADIUS.full 
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+    flexShrink: 0,
   },
   statusDot: { width: 6, height: 6, borderRadius: RADIUS.full },
   currentStatusText: { fontSize: 11, fontWeight: "750", textTransform: "uppercase" },
-  
+
   total: { color: COLORS.text, fontSize: 22, fontWeight: "800", marginTop: 10 },
-  
+
   paidInfoBox: {
     flexDirection: "row",
     alignItems: "center",
@@ -483,10 +520,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
     marginTop: 10,
     borderWidth: 1,
-    borderColor: "rgba(16, 185, 129, 0.2)"
+    borderColor: "rgba(16, 185, 129, 0.2)",
   },
-  paidInfoText: { color: "#10B981", fontSize: 12, fontWeight: "600" }, 
-  
+  paidInfoText: { color: "#10B981", fontSize: 12, fontWeight: "600", flex: 1 },
+
   sectionTitle: { color: COLORS.text, fontSize: 13, fontWeight: "750", textTransform: "uppercase", marginBottom: SPACING.sm, letterSpacing: 0.5 },
 
   customerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -498,7 +535,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: `${COLORS.primary}30`
+    borderColor: `${COLORS.primary}30`,
+    flexShrink: 0,
   },
   customerInfo: { flex: 1 },
   customerName: { color: COLORS.text, fontSize: 14, fontWeight: "700" },
@@ -506,20 +544,20 @@ const styles = StyleSheet.create({
 
   receiveBadgeRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
   receiveBadge: { fontSize: 11, fontWeight: "800", letterSpacing: 0.6 },
-  
+
   receiveDetailBox: {
     backgroundColor: COLORS.background,
     borderRadius: RADIUS.sm,
     padding: SPACING.sm,
     borderWidth: 1,
     borderColor: COLORS.border,
-    gap: 4
+    gap: 4,
   },
   receiveName: { color: COLORS.text, fontSize: 13, fontWeight: "700" },
   receiveAddress: { color: COLORS.textMuted, fontSize: 12, marginTop: 2, lineHeight: 18 },
-  
+
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
-  receiveMeta: { color: COLORS.textMuted, fontSize: 12 },
+  receiveMeta: { color: COLORS.textMuted, fontSize: 12, flex: 1 },
 
   notesBox: {
     flexDirection: "row",
@@ -529,7 +567,7 @@ const styles = StyleSheet.create({
     padding: SPACING.xs,
     borderRadius: RADIUS.xs,
     borderWidth: 1,
-    borderColor: COLORS.border
+    borderColor: COLORS.border,
   },
   notesText: { color: COLORS.textMuted, fontSize: 11, flex: 1, lineHeight: 16 },
 
@@ -541,8 +579,8 @@ const styles = StyleSheet.create({
   },
   itemBadgeCountText: { color: COLORS.primary, fontSize: 11, fontWeight: "700" },
 
-  itemRow: { 
-    flexDirection: "row", 
+  itemRow: {
+    flexDirection: "row",
     alignItems: "center",
     backgroundColor: COLORS.background,
     borderWidth: 1,
@@ -550,7 +588,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
     padding: SPACING.sm,
     gap: 10,
-    marginBottom: 4
+    marginBottom: 4,
   },
   itemIconBox: {
     width: 32,
@@ -558,11 +596,12 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.xs,
     backgroundColor: `${COLORS.primary}10`,
     alignItems: "center",
-    justifyContent: "center"
+    justifyContent: "center",
+    flexShrink: 0,
   },
   itemName: { color: COLORS.text, fontSize: 13, fontWeight: "700" },
   itemVariant: { color: COLORS.textMuted, fontSize: 11, marginTop: 2 },
-  itemPrice: { color: COLORS.text, fontSize: 13, fontWeight: "800" },
+  itemPrice: { color: COLORS.text, fontSize: 13, fontWeight: "800", flexShrink: 0 },
 
   statusStepList: { flexDirection: "column", gap: 8 },
   statusStepButton: { flexDirection: "row", alignItems: "center", backgroundColor: COLORS.background, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.sm, paddingVertical: 12, paddingHorizontal: 14 },
@@ -577,33 +616,33 @@ const styles = StyleSheet.create({
   statusStepTextSelected: { color: COLORS.primary, fontWeight: "750" },
   statusStepTextPast: { color: "#10B981", fontWeight: "700" },
 
-  updateStatusButton: { 
-    backgroundColor: COLORS.primary, 
-    borderRadius: RADIUS.sm, 
-    padding: SPACING.md, 
+  updateStatusButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
     marginTop: SPACING.md,
-    ...CARD_SHADOW
+    ...CARD_SHADOW,
   },
   updateStatusButtonText: { color: COLORS.surface, fontWeight: "800", fontSize: 14 },
-  
-  cancelButton: { 
+
+  cancelButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    borderWidth: 1, 
-    borderColor: "#EF4444", 
+    borderWidth: 1,
+    borderColor: "#EF4444",
     backgroundColor: "rgba(239, 68, 68, 0.05)",
-    borderRadius: RADIUS.md, 
-    padding: SPACING.md, 
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
   },
   cancelButtonText: { color: "#EF4444", fontWeight: "750", fontSize: 14 },
 
-  modalOverlayCenter: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: SPACING.xl },
+  modalOverlayCenter: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: SPACING.lg },
   confirmModalContent: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.xl, width: "100%", alignItems: "center", borderWidth: 1, borderColor: COLORS.border, ...CARD_SHADOW },
   confirmIconContainer: { width: 64, height: 64, borderRadius: 32, backgroundColor: `${COLORS.primary}15`, alignItems: "center", justifyContent: "center", marginBottom: SPACING.md },
   confirmDangerIconBg: { backgroundColor: "rgba(239, 68, 68, 0.12)" },

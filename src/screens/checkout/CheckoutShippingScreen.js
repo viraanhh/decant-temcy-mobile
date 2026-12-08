@@ -6,7 +6,9 @@ import {
   Pressable,
   StyleSheet,
   ActivityIndicator,
+  useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
 import { COLORS } from "../../constants/colors";
@@ -32,6 +34,10 @@ function formatRupiah(amount) {
 }
 
 export default function CheckoutShippingScreen({ route, navigation }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isSmallScreen = width < 365;
+
   const {
     deliveryMethod,
     address,
@@ -49,7 +55,6 @@ export default function CheckoutShippingScreen({ route, navigation }) {
 
   const [costError, setCostError] = useState("");
 
-  // Mengambil daftar kurir aktif dari backend
   const [activeCouriers, setActiveCouriers] = useState([]);
   const [isCouriersLoading, setIsCouriersLoading] = useState(
     deliveryMethod === "delivery"
@@ -88,7 +93,6 @@ export default function CheckoutShippingScreen({ route, navigation }) {
     };
   }, [deliveryMethod]);
 
-  // Cari destination ID RajaOngkir
   useEffect(() => {
     if (deliveryMethod !== "delivery" || !address) return;
 
@@ -168,7 +172,6 @@ export default function CheckoutShippingScreen({ route, navigation }) {
     };
   }, [deliveryMethod, address]);
 
-  // Mengambil tarif ongkir
   const handlePickCourier = async (courier) => {
     setExpeditionCourier(courier);
     setSelectedService(null);
@@ -213,7 +216,6 @@ export default function CheckoutShippingScreen({ route, navigation }) {
     }
   };
 
-  // Lanjut ke halaman review
   const handleContinue = () => {
     let shipping;
 
@@ -261,18 +263,18 @@ export default function CheckoutShippingScreen({ route, navigation }) {
         contentContainerStyle={{
           padding: SPACING.lg,
           gap: SPACING.lg,
-          paddingBottom: 120,
+          paddingBottom: Math.max(insets.bottom + 100, 120),
         }}
       >
-        {/* PROGRESS */}
         <View style={styles.progressBox}>
           <Text style={styles.progressText}>Langkah 2 dari 3</Text>
-          <Text style={styles.progressTitle}>Metode Pengiriman</Text>
+          <Text style={[styles.progressTitle, isSmallScreen && { fontSize: 19 }]}>
+            Metode Pengiriman
+          </Text>
         </View>
 
         {deliveryMethod === "delivery" && (
           <>
-            {/* ALAMAT TUJUAN */}
             <View style={styles.addressCard}>
               <View style={styles.addressHeader}>
                 <Ionicons
@@ -322,7 +324,6 @@ export default function CheckoutShippingScreen({ route, navigation }) {
               )}
             </View>
 
-            {/* PILIH EKSPEDISI */}
             <View>
               <Text style={styles.sectionLabel}>Pilih Ekspedisi</Text>
 
@@ -374,6 +375,7 @@ export default function CheckoutShippingScreen({ route, navigation }) {
                             styles.courierChipText,
                             isActive && styles.courierChipTextActive,
                           ]}
+                          numberOfLines={1}
                         >
                           {courier.label}
                         </Text>
@@ -384,7 +386,6 @@ export default function CheckoutShippingScreen({ route, navigation }) {
               </View>
             </View>
 
-            {/* HASIL ONGKIR */}
             {expeditionCourier && (
               <View style={styles.servicesContainer}>
                 <Text style={styles.sectionLabel}>
@@ -485,7 +486,6 @@ export default function CheckoutShippingScreen({ route, navigation }) {
           </>
         )}
 
-        {/* PICKUP */}
         {deliveryMethod === "pickup" && (
           <View>
             <Text style={styles.sectionLabel}>
@@ -516,12 +516,15 @@ export default function CheckoutShippingScreen({ route, navigation }) {
           </View>
         )}
 
-        {/* TOMBOL KONTAK ADMIN */}
         <ContactAdminButton label="Tanya admin via WhatsApp" />
       </ScrollView>
 
-      {/* TOMBOL LANJUT */}
-      <View style={styles.footer}>
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom + 12, 24) },
+        ]}
+      >
         <Pressable
           style={({ pressed }) => [
             styles.continueButton,
@@ -629,6 +632,7 @@ const styles = StyleSheet.create({
   destinationSuccess: {
     color: COLORS.primary,
     fontSize: 11,
+    flex: 1,
   },
 
   courierRow: {
@@ -638,8 +642,8 @@ const styles = StyleSheet.create({
   },
 
   courierChip: {
-    flex: 1,
-    minWidth: "30%",
+    flexGrow: 1,
+    minWidth: "28%",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -683,6 +687,7 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontSize: 13,
     fontWeight: "500",
+    flexShrink: 1,
   },
 
   errorBox: {
@@ -777,6 +782,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
 
   radioCircleActive: {
@@ -795,8 +801,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    padding: SPACING.lg,
-    paddingBottom: 24,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: 14,
     backgroundColor: COLORS.background,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,

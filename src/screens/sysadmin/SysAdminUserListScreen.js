@@ -1,6 +1,17 @@
 import { useState, useCallback, useEffect } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, Modal, Keyboard } from "react-native";
+import {
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  Modal,
+  Keyboard,
+  useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../../constants/theme";
@@ -22,6 +33,10 @@ const getInitials = (name = "") =>
   name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 
 export default function SysAdminUserListScreen({ navigation, route }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const modalMaxWidth = Math.min(width - 32, 360);
+
   const { user } = useAuth();
 
   const [users, setUsers] = useState([]);
@@ -34,7 +49,6 @@ export default function SysAdminUserListScreen({ navigation, route }) {
   const [confirmError, setConfirmError] = useState("");
   const [isConfirming, setIsConfirming] = useState(false);
 
-  // Filter role dari Beranda (kartu role)
   useEffect(() => {
     if (route?.params?.role !== undefined) setRoleFilter(route.params.role);
   }, [route?.params?.t]);
@@ -140,7 +154,11 @@ export default function SysAdminUserListScreen({ navigation, route }) {
         <FlatList
           data={filteredUsers}
           keyExtractor={(item) => String(item.user_id)}
-          contentContainerStyle={{ padding: SPACING.lg, gap: SPACING.sm, paddingBottom: 100 }}
+          contentContainerStyle={{
+            padding: SPACING.lg,
+            gap: SPACING.sm,
+            paddingBottom: Math.max(insets.bottom + 84, 100),
+          }}
           ListEmptyComponent={<Text style={styles.emptyText}>Tidak ada user ditemukan.</Text>}
           renderItem={({ item }) => {
             const isMe = item.user_id === user?.id;
@@ -184,14 +202,16 @@ export default function SysAdminUserListScreen({ navigation, route }) {
         />
       )}
 
-      {/* Tombol melayang: tambah user */}
-      <Pressable style={styles.fab} onPress={() => navigation.navigate("SysAdminUserForm")}>
+      <Pressable
+        style={[styles.fab, { bottom: Math.max(insets.bottom + 16, 24) }]}
+        onPress={() => navigation.navigate("SysAdminUserForm")}
+      >
         <Ionicons name="add" size={28} color="#FFFFFF" />
       </Pressable>
 
       <Modal visible={confirmConfig.visible} animationType="fade" transparent>
         <View style={styles.modalOverlayCenter}>
-          <View style={styles.confirmModalContent}>
+          <View style={[styles.confirmModalContent, { maxWidth: modalMaxWidth }]}>
             <View
               style={[
                 styles.confirmIconContainer,
@@ -289,11 +309,11 @@ const styles = StyleSheet.create({
     ...CARD_SHADOW,
   },
   cardMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  avatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   avatarText: { fontSize: 14, fontWeight: "800" },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   name: { color: COLORS.text, fontWeight: "700", fontSize: 13, flexShrink: 1 },
-  meTag: { color: COLORS.textMuted, fontSize: 10, fontStyle: "italic" },
+  meTag: { color: COLORS.textMuted, fontSize: 10, fontStyle: "italic", flexShrink: 0 },
   email: { color: COLORS.textMuted, fontSize: 11, marginTop: 2 },
   roleBadge: { alignSelf: "flex-start", marginTop: 4, fontSize: 9, fontWeight: "800", borderWidth: 1, borderRadius: RADIUS.full, paddingHorizontal: 7, paddingVertical: 1 },
 
@@ -305,6 +325,7 @@ const styles = StyleSheet.create({
     minWidth: 70,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   statusActive: { borderColor: COLORS.success, backgroundColor: `${COLORS.success}10` },
   statusInactive: { borderColor: COLORS.primary, backgroundColor: `${COLORS.primary}10` },
@@ -313,7 +334,6 @@ const styles = StyleSheet.create({
   fab: {
     position: "absolute",
     right: 20,
-    bottom: 24,
     width: 58,
     height: 58,
     borderRadius: 29,
@@ -332,7 +352,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.6)",
     justifyContent: "center",
     alignItems: "center",
-    padding: SPACING.xl,
+    padding: SPACING.lg,
   },
   confirmModalContent: {
     backgroundColor: COLORS.background,

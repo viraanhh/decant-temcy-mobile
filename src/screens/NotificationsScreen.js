@@ -1,6 +1,16 @@
 import { useState, useCallback } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, RefreshControl } from "react-native";
+import {
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
+  RefreshControl,
+  useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS } from "../constants/colors";
 import { getNotifications, markAllAsRead } from "../services/notificationService";
 
@@ -17,6 +27,10 @@ function timeAgo(dateStr) {
 }
 
 export default function NotificationsScreen() {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const contentMaxWidth = Math.min(width - 32, 600);
+
   const [notifications, setNotifications] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -34,7 +48,6 @@ export default function NotificationsScreen() {
     }
   }, []);
 
-  // Muat ulang tiap layar dibuka (tanpa spinner kalau daftar sudah ada)
   useFocusEffect(
     useCallback(() => {
       load();
@@ -74,7 +87,7 @@ export default function NotificationsScreen() {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Notifikasi</Text>
         {hasUnread && (
-          <Pressable onPress={handleMarkAllRead} disabled={isMarking}>
+          <Pressable onPress={handleMarkAllRead} disabled={isMarking} hitSlop={8}>
             <Text style={styles.markAllText}>{isMarking ? "..." : "Tandai Semua Dibaca"}</Text>
           </Pressable>
         )}
@@ -85,7 +98,10 @@ export default function NotificationsScreen() {
       <FlatList
         data={notifications}
         keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={{ padding: 16, gap: 8, flexGrow: 1 }}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: Math.max(insets.bottom + 16, 24) },
+        ]}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
@@ -95,7 +111,7 @@ export default function NotificationsScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <View style={[styles.card, !item.isRead && styles.cardUnread]}>
+          <View style={[styles.card, { maxWidth: contentMaxWidth }, !item.isRead && styles.cardUnread]}>
             <Text style={{ fontSize: 20 }}>{TYPE_ICON[item.type] || "🔔"}</Text>
             <View style={{ flex: 1, marginLeft: 10 }}>
               <Text style={styles.title}>{item.title}</Text>
@@ -113,17 +129,34 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   centerContainer: { flex: 1, backgroundColor: COLORS.background, alignItems: "center", justifyContent: "center" },
+  listContent: { padding: 16, gap: 8, flexGrow: 1, alignItems: "center" },
   emptyWrap: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80 },
   emptyTitle: { color: COLORS.text, fontSize: 15, marginTop: 10 },
   emptySub: { color: COLORS.textMuted, fontSize: 12, marginTop: 4 },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16, paddingBottom: 8 },
-  headerTitle: { color: COLORS.text, fontSize: 20, fontWeight: "600" },
-  markAllText: { color: COLORS.primary, fontSize: 12, fontWeight: "600" },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 16,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  headerTitle: { color: COLORS.text, fontSize: 20, fontWeight: "600", flexShrink: 1 },
+  markAllText: { color: COLORS.primary, fontSize: 12, fontWeight: "600", flexShrink: 0 },
   errorText: { color: COLORS.primary, fontSize: 12, textAlign: "center", marginBottom: 8 },
-  card: { flexDirection: "row", backgroundColor: COLORS.surface, borderRadius: 10, padding: 12, borderWidth: 1, borderColor: COLORS.border, alignItems: "flex-start" },
+  card: {
+    width: "100%",
+    flexDirection: "row",
+    backgroundColor: COLORS.surface,
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: "flex-start",
+  },
   cardUnread: { borderColor: COLORS.primary },
   title: { color: COLORS.text, fontSize: 13, fontWeight: "600" },
-  message: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
+  message: { color: COLORS.textMuted, fontSize: 12, marginTop: 2, lineHeight: 17 },
   time: { color: COLORS.textFaint, fontSize: 10, marginTop: 6 },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary, marginTop: 4 },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary, marginTop: 4, flexShrink: 0 },
 });
