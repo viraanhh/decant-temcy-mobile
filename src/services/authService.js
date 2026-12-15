@@ -13,6 +13,7 @@ function mapBackendUser(backendUser) {
     email: backendUser.email,
     role: backendUser.role,
     avatar: backendUser.avatar,
+    pref_gender: backendUser.pref_gender,
   };
 }
 
@@ -74,9 +75,9 @@ export async function clearSession() {
 }
 
 
-export async function completeGoogleLogin(accessToken) {
-  const response = await apiClient.post("/auth/google", {
-    accessToken,
+export async function completeGoogleLogin(idToken) {
+  const response = await apiClient.post("/auth/google/mobile", {
+    idToken,
   });
 
   const token = response.data.token;

@@ -17,6 +17,10 @@ expo-env.d.ts
 *.p12
 *.key
 *.mobileprovision
+*.keystore
+*.pfx
+*.apk
+*.aab
 
 # Metro
 .metro-health-check*
@@ -28,13 +32,25 @@ yarn-error.*
 
 # macOS
 .DS_Store
-*.pem
 
 # local env files
 .env
 .env.*
+*.env
+*.env.*
 !.env.example
-
+.npmrc
+secrets/
+credentials/
+*credentials*.json
+*secret*.json
+service-account*.json
+service_account*.json
+google-services.json
+GoogleService-Info.plist
+id_rsa
+id_ed25519
+*.pem
 
 # typescript
 *.tsbuildinfo
@@ -43,4 +59,26 @@ yarn-error.*
 /ios
 /android
 
-Get-ChildItem src, App.js, app.json -Recurse -Include *.js,*.json | Select-String -Pattern "secret|api_?key|apikey|token|client_?id|AIza|Mid-|password" | Select-Object Path, LineNumber
+# Data lokal, ekspor, dan cadangan
+uploads/
+backup/
+backups/
+*.bak
+*.backup
+*.dump
+*.dump.*
+*.sql
+*.sql.*
+*.db
+*.sqlite
+*.sqlite3
+*.xlsx
+
+# Environment dan model lokal
+.venv/
+models/
+easyocr-cache/
+*.pth
+*.pt
+*.onnx
+*.safetensors

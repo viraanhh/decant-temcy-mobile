@@ -14,11 +14,11 @@ import AppTextInput from "../components/AppTextInput";
 import KeyboardAvoidingScreen from "../components/KeyboardAvoidingScreen";
 import { COLORS } from "../constants/colors";
 import { useAuth } from "../context/AuthContext";
-import apiClient from "../services/apiClient";
-import { signInWithGoogle } from "../services/googleAuth";
+import { useGoogleAuth } from "../services/googleAuth";
 
 export default function LoginScreen({ navigation }) {
-  const { login, setAuthData } = useAuth();
+  const { login, loginWithGoogleToken } = useAuth();
+  const { signInWithGoogle } = useGoogleAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,17 +30,10 @@ export default function LoginScreen({ navigation }) {
     setIsSubmitting(true);
 
     try {
-      const session = await signInWithGoogle();
+      const idToken = await signInWithGoogle();
+      const user = await loginWithGoogleToken(idToken);
 
-      const { data } = await apiClient.post("/auth/google", {
-        accessToken: session.access_token,
-      });
-
-      if (typeof setAuthData === "function") {
-        await setAuthData(data.user, data.token);
-      }
-
-      const role = data.user?.role;
+      const role = user?.role;
       const target =
         role === "sysadmin"
           ? "SysAdminTabs"

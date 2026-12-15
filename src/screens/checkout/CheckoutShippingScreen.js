@@ -173,6 +173,8 @@ export default function CheckoutShippingScreen({ route, navigation }) {
   }, [deliveryMethod, address]);
 
   const handlePickCourier = async (courier) => {
+    console.log("[SHIPPING DEBUG] Tombol kurir ditekan:", courier);
+
     setExpeditionCourier(courier);
     setSelectedService(null);
     setExpeditionOptions([]);
@@ -188,10 +190,21 @@ export default function CheckoutShippingScreen({ route, navigation }) {
     setIsLoadingCost(true);
 
     try {
+      console.log("[SHIPPING DEBUG] Request ongkir:", {
+        destinationId,
+        weight: 50,
+        courier: courier.value,
+      });
+
       const response = await getShippingCost(
         destinationId,
         50,
         courier.value
+      );
+
+      console.log(
+        "[SHIPPING DEBUG] Response ongkir lengkap:",
+        JSON.stringify(response, null, 2)
       );
 
       const costs = Array.isArray(response) ? response : [];
@@ -204,6 +217,12 @@ export default function CheckoutShippingScreen({ route, navigation }) {
         );
       }
     } catch (error) {
+      console.error("[SHIPPING DEBUG] Error ongkir:", {
+        message: error.message,
+        status: error.response?.status,
+        data: error.response?.data,
+      });
+
       setExpeditionOptions([]);
 
       setCostError(
@@ -234,11 +253,19 @@ export default function CheckoutShippingScreen({ route, navigation }) {
         deliveryMethod: "delivery",
         courier: expeditionCourier.value,
         courierService: selectedService.service || "",
-        cost: Number(selectedService.cost) || 0,
+        cost: Number(
+          Array.isArray(selectedService.cost)
+            ? selectedService.cost[0]?.value
+            : selectedService.cost
+        ) || 0,
         label: `${expeditionCourier.label} ${
           selectedService.service || ""
         }`,
-        etd: selectedService.etd || "-",
+        etd: (
+          Array.isArray(selectedService.cost)
+            ? selectedService.cost[0]?.etd
+            : selectedService.etd
+        ) || "-",
       };
     }
 
@@ -432,6 +459,9 @@ export default function CheckoutShippingScreen({ route, navigation }) {
                       .map((option, index) => {
                         const isActive =
                           selectedService?.service === option?.service;
+                        const costDetail = Array.isArray(option?.cost)
+                          ? option.cost[0]
+                          : option?.cost;
 
                         return (
                           <Pressable
@@ -457,12 +487,12 @@ export default function CheckoutShippingScreen({ route, navigation }) {
                                   color={COLORS.textMuted}
                                 />
                                 <Text style={styles.optionNote}>
-                                  Estimasi {option?.etd || "Belum tersedia"}
+                                  Estimasi {costDetail?.etd || "Belum tersedia"}
                                 </Text>
                               </View>
 
                               <Text style={styles.optionCost}>
-                                {formatRupiah(option?.cost)}
+                                {formatRupiah(costDetail?.value)}
                               </Text>
                             </View>
 

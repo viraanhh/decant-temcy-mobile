@@ -11,8 +11,7 @@ import {
 
 import { COLORS } from "../constants/colors";
 import { useAuth } from "../context/AuthContext";
-import apiClient from "../services/apiClient";
-import { signInWithGoogle } from "../services/googleAuth";
+import { useGoogleAuth } from "../services/googleAuth";
 import PasswordInput from "../components/PasswordInput";
 import AppTextInput from "../components/AppTextInput";
 import KeyboardAvoidingScreen from "../components/KeyboardAvoidingScreen";
@@ -21,7 +20,8 @@ export default function RegisterScreen({ navigation }) {
   const { width } = useWindowDimensions();
   const contentMaxWidth = Math.min(width - 48, 440);
 
-  const { register, setAuthData } = useAuth();
+  const { register, loginWithGoogleToken } = useAuth();
+  const { signInWithGoogle } = useGoogleAuth();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -36,24 +36,13 @@ export default function RegisterScreen({ navigation }) {
     setIsSubmitting(true);
 
     try {
-      const session = await signInWithGoogle();
+      const idToken = await signInWithGoogle();
+      const user = await loginWithGoogleToken(idToken);
 
-      const { data } = await apiClient.post("/auth/google", {
-        accessToken: session.access_token,
-      });
-
-      if (typeof setAuthData === "function") {
-        await setAuthData(data.user, data.token);
-      }
-
-      if (
-        data.user?.role === "customer" &&
-        !data.user?.pref_gender
-      ) {
+      if (user?.role === "customer" && !user?.pref_gender) {
         navigation.replace("PreferenceOnboarding");
       } else {
-        const role = data.user?.role;
-
+        const role = user?.role;
         const target =
           role === "sysadmin"
             ? "SysAdminTabs"
