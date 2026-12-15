@@ -1,9 +1,13 @@
+
 {
   "expo": {
     "name": "decant-temcy-mobile",
     "slug": "decant-temcy-mobile",
     "version": "1.0.0",
-    "scheme": "decanttemcy",
+    "scheme": [
+      "decanttemcy",
+      "com.virahayati.decanttemcymobile"
+    ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,7 +18,8 @@
       "backgroundColor": "#06060a"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.virahayati.decanttemcymobile"
     },
     "android": {
       "adaptiveIcon": {
@@ -24,7 +29,8 @@
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "pan",
       "permissions": [
-        "VIBRATE"
+        "android.permission.VIBRATE",
+        "android.permission.RECORD_AUDIO"
       ],
       "package": "com.virahayati.decanttemcymobile"
     },
@@ -42,6 +48,12 @@
         }
       ],
       "expo-web-browser"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6711611f-52d4-4f7d-a225-087c4eceab8f"
+      }
+    },
+    "owner": "viraanhh29"
   }
 }

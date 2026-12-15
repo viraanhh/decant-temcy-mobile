@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   View,
   Text,
@@ -6,8 +5,6 @@ import {
   ScrollView,
   Image,
   StyleSheet,
-  Alert,
-  ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,7 +13,6 @@ import { COLORS } from "../constants/colors";
 import { SPACING, RADIUS, CARD_SHADOW } from "../constants/theme";
 import { useAuth } from "../context/AuthContext";
 import { getAvatarUrl } from "../constants/api";
-import { deleteMyAccount } from "../services/userService";
 import ThemeSelector from "../components/ThemeSelector";
 
 const MENU_SECTIONS = [
@@ -49,31 +45,6 @@ export default function ProfileScreen({ navigation }) {
   const contentMaxWidth = Math.min(width - SPACING.lg * 2, 560);
 
   const { user, logout } = useAuth();
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  const handleDeleteAccount = () => {
-    Alert.alert(
-      "Hapus Akun Permanen",
-      "Apakah Anda yakin ingin menghapus akun ini? Semua data, pesanan, dan wishlist akan hilang secara permanen dan tidak dapat dikembalikan.",
-      [
-        { text: "Batal", style: "cancel" },
-        {
-          text: "Ya, Hapus Akun",
-          style: "destructive",
-          onPress: async () => {
-            setIsDeleting(true);
-            try {
-              await deleteMyAccount();
-              await logout();
-            } catch (error) {
-              Alert.alert("Gagal", error?.response?.data?.message || "Terjadi kesalahan saat menghapus akun.");
-              setIsDeleting(false);
-            }
-          },
-        },
-      ]
-    );
-  };
 
   if (!user) {
     return (
@@ -170,16 +141,6 @@ export default function ProfileScreen({ navigation }) {
           <Text style={styles.logoutText}>Keluar</Text>
         </Pressable>
 
-        <Pressable style={styles.deleteAccountBtn} onPress={handleDeleteAccount} disabled={isDeleting}>
-          {isDeleting ? (
-            <ActivityIndicator color="#FF3B30" size="small" />
-          ) : (
-            <>
-              <Ionicons name="trash-outline" size={16} color="#FF3B30" />
-              <Text style={styles.deleteAccountText}>Hapus Akun Permanen</Text>
-            </>
-          )}
-        </Pressable>
       </View>
     </ScrollView>
   );
@@ -216,21 +177,4 @@ const styles = StyleSheet.create({
   menuItemText: { color: COLORS.text, fontSize: 14 },
   logoutButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: SPACING.sm, padding: 14, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.primary },
   logoutText: { color: COLORS.primary, fontWeight: "600", fontSize: 14 },
-  deleteAccountBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    marginTop: 20,
-    padding: 14,
-    borderRadius: RADIUS.md,
-    backgroundColor: "#FFF0F0",
-    borderWidth: 1,
-    borderColor: "#FF3B30",
-  },
-  deleteAccountText: {
-    color: "#FF3B30",
-    fontSize: 13,
-    fontWeight: "700",
-  },
 });

@@ -50,7 +50,7 @@ function mapProduct(raw) {
     price_1ml: raw.price_1ml,
     stock_ml: totalStock,
 
-    image_filename: raw.image_filename,
+    image_filename: raw.image_url || raw.image_filename,
 
     sold_count: raw.sold_count ?? 0,
     avg_rating: Number(raw.avg_rating) || 0,
